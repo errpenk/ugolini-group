@@ -61,11 +61,18 @@ add_filter( 'render_block', static function ( $html ) {
 add_filter( 'the_content', static fn( $html ) => ugolini_wp_content_ready() && ! ugolini_wp_protected_product() ? ugolini_wp_media_markup( $html ) : $html, PHP_INT_MAX );
 add_filter( 'style_loader_src', static function ( $url ) {
 	if ( ! ugolini_wp_content_ready() || ugolini_wp_protected_product() ) return $url;
-	return get_option( 'ugolini_wp_styles', array() )[ strtok( $url, '?' ) ] ?? $url;
+	$source = strtok( $url, '?' );
+	$styles = get_option( 'ugolini_wp_styles', array() );
+	if ( isset( $styles[ $source ] ) && str_starts_with( $source, content_url( '/' ) ) ) {
+		$file = WP_CONTENT_DIR . substr( $source, strlen( content_url() ) );
+		if ( is_file( $file ) && hash_file( 'sha256', $file ) !== ( get_option( 'ugolini_wp_style_hashes', array() )[ $source ] ?? '' ) ) { ugolini_wp_import_styles(); $styles = get_option( 'ugolini_wp_styles', array() ); }
+	}
+	return $styles[ $source ] ?? $url;
 }, PHP_INT_MAX );
 add_action( 'wp_enqueue_scripts', static function () {
-	if ( ! ugolini_wp_content_ready() || ugolini_wp_protected_product() ) return;
-	wp_add_inline_script( 'ugolini-group-interactions', 'window.ugoliniContentMedia=' . wp_json_encode( ugolini_content_media_urls(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	if ( ugolini_wp_protected_product() ) return;
+	$media = array( 'faqDividerOne' => get_theme_file_uri( 'assets/images/faq/divider-one.jpg' ), 'faqDividerTwo' => get_theme_file_uri( 'assets/images/faq/divider-two.jpg' ) );
+	wp_add_inline_script( 'ugolini-group-interactions', 'window.ugoliniContentMedia=' . wp_json_encode( $media, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 }, 101 );
 
 // Register the saved content under the original pattern slugs, keeping existing page references valid.
@@ -198,13 +205,13 @@ function ugolini_wp_import_media( $file ) {
 }
 
 function ugolini_wp_remote_media() {
-	$urls = array();
+	$urls = array_fill_keys( json_decode( file_get_contents( __DIR__ . '/remote-media-sources.json' ), true ), true );
 	foreach ( get_posts( array( 'post_type' => array( 'post', 'page', 'sc_product', 'ugolini_news', 'wp_block' ), 'post_status' => array( 'publish', 'draft', 'private' ), 'posts_per_page' => -1 ) ) as $post ) {
 		if ( ugolini_wp_protected_product( $post->ID ) ) continue;
 		preg_match_all( '~(?:src|poster)=["\'](https://[^"\'<>]+)["\']~', $post->post_content, $matches );
 		foreach ( $matches[1] as $url ) {
 			$url = html_entity_decode( $url, ENT_QUOTES );
-			if ( in_array( wp_parse_url( $url, PHP_URL_HOST ), array( 'ugolinigourmet.it', 'cdn.shopify.com', 'luxureat.cn' ), true ) ) $urls[ $url ] = true;
+			if ( in_array( wp_parse_url( $url, PHP_URL_HOST ), array( 'ugolinigourmet.it', 'cdn.shopify.com', 'luxureat.cn' ), true ) ) $urls[ strtok( $url, '?' ) ] = true;
 		}
 	}
 	return array_keys( $urls );
@@ -220,6 +227,29 @@ function ugolini_wp_import_remote( $source ) {
 	if ( is_wp_error( $id ) ) throw new RuntimeException( $id->get_error_message() );
 	$map[ $source ] = $id;
 	update_option( 'ugolini_wp_media', $map, false );
+}
+
+function ugolini_wp_import_styles() {
+	// Keep CSS as presentation code, with all relative content media resolved to the Media Library.
+	$styles = $hashes = array();
+	$css_files = array_merge( array( get_stylesheet_directory() . '/style.css' ), glob( get_stylesheet_directory() . '/assets/css/*.css' ), glob( WP_PLUGIN_DIR . '/ugolini-homepage/*.css' ) );
+	$uploads = wp_upload_dir();
+	foreach ( $css_files as $file ) {
+		$hashes[ content_url( substr( $file, strlen( WP_CONTENT_DIR ) ) ) ] = hash_file( 'sha256', $file );
+		$source = content_url( substr( $file, strlen( WP_CONTENT_DIR ) ) );
+		$css = preg_replace_callback( '~url\(\s*(["\']?)([^)"\']+)\1\s*\)~', static function ( $m ) use ( $file, $source ) {
+			$ref = trim( $m[2] );
+			if ( preg_match( '~^(?:data:|https?:|//|#)~', $ref ) ) return 'url("' . ugolini_wp_media_markup( $ref ) . '")';
+			$path = realpath( dirname( $file ) . '/' . strtok( $ref, '?' ) );
+			$url = $path && str_starts_with( $path, WP_CONTENT_DIR . '/' ) ? content_url( substr( $path, strlen( WP_CONTENT_DIR ) ) ) : dirname( $source ) . '/' . $ref;
+			return 'url("' . ugolini_wp_media_markup( $url ) . '")';
+		}, file_get_contents( $file ) );
+		$name = 'ugolini-' . substr( hash( 'sha256', $css ), 0, 16 ) . '.css';
+		if ( false === file_put_contents( $uploads['path'] . '/' . $name, $css ) ) throw new RuntimeException( 'Cannot save media-aware stylesheet.' );
+		$styles[ $source ] = $uploads['url'] . '/' . $name;
+	}
+	update_option( 'ugolini_wp_styles', $styles, false );
+	update_option( 'ugolini_wp_style_hashes', $hashes, false );
 }
 
 function ugolini_wp_finish_import() {
@@ -243,24 +273,7 @@ function ugolini_wp_finish_import() {
 			if ( $id ) set_post_thumbnail( $post->ID, $id );
 		}
 	}
-	// Keep CSS as presentation code, with all relative content media resolved to the Media Library.
-	$styles = array();
-	$css_files = array_merge( array( get_stylesheet_directory() . '/style.css' ), glob( get_stylesheet_directory() . '/assets/css/*.css' ), glob( WP_PLUGIN_DIR . '/ugolini-homepage/*.css' ) );
-	$uploads = wp_upload_dir();
-	foreach ( $css_files as $file ) {
-		$source = content_url( substr( $file, strlen( WP_CONTENT_DIR ) ) );
-		$css = preg_replace_callback( '~url\(\s*(["\']?)([^)"\']+)\1\s*\)~', static function ( $m ) use ( $file, $source ) {
-			$ref = trim( $m[2] );
-			if ( preg_match( '~^(?:data:|https?:|//|#)~', $ref ) ) return 'url("' . ugolini_wp_media_markup( $ref ) . '")';
-			$path = realpath( dirname( $file ) . '/' . strtok( $ref, '?' ) );
-			$url = $path && str_starts_with( $path, WP_CONTENT_DIR . '/' ) ? content_url( substr( $path, strlen( WP_CONTENT_DIR ) ) ) : dirname( $source ) . '/' . $ref;
-			return 'url("' . ugolini_wp_media_markup( $url ) . '")';
-		}, file_get_contents( $file ) );
-		$name = 'ugolini-' . substr( hash( 'sha256', $css ), 0, 16 ) . '.css';
-		if ( false === file_put_contents( $uploads['path'] . '/' . $name, $css ) ) throw new RuntimeException( 'Cannot save media-aware stylesheet.' );
-		$styles[ $source ] = $uploads['url'] . '/' . $name;
-	}
-	update_option( 'ugolini_wp_styles', $styles, false );
+	ugolini_wp_import_styles();
 	// Update the existing additions plugin without installing another content layer.
 	$patch_root = __DIR__ . '/homepage-content';
 	foreach ( glob( $patch_root . '/*' ) as $file ) {

@@ -89,8 +89,8 @@ for (const link of document.querySelectorAll('a[href]')) {
 	const sections = [...document.querySelectorAll('.ugolini-faq-sections > .ugolini-faq-section')];
 	if (sections.length < 3) return;
 	const images = [
-		window.ugoliniContentMedia?.['/wp-content/themes/ugolini-group/assets/images/faq/divider-one.jpg'] || '',
-		window.ugoliniContentMedia?.['/wp-content/themes/ugolini-group/assets/images/faq/divider-two.jpg'] || '',
+		window.ugoliniContentMedia?.faqDividerOne || '',
+		window.ugoliniContentMedia?.faqDividerTwo || '',
 	];
 	sections[1].classList.add('ugolini-faq-section--products');
 	sections[2].classList.add('ugolini-faq-section--orders');
