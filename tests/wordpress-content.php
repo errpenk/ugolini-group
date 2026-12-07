@@ -5,7 +5,14 @@ $options = array( 'ugolini_wp_content_ready' => true, 'ugolini_wp_media' => arra
 function add_action( ...$args ) {}
 function add_filter( ...$args ) {}
 function get_option( $key, $default = false ) { return $GLOBALS['options'][$key] ?? $default; }
-function get_queried_object_id() { return 99; }
+function get_queried_object_id() { return $GLOBALS['query_id'] ?? 99; }
+function is_admin() { return $GLOBALS['in_admin'] ?? false; }
+function is_page( $ids ) { return in_array( get_queried_object_id(), (array) $ids, true ); }
+function add_shortcode( ...$args ) {}
+function do_blocks( $content ) {
+ preg_match_all( '/\"ref\":(\d+)/', $content, $matches );
+ return implode( '', array_map( static fn( $id ) => $GLOBALS['rendered_blocks'][ $id ] ?? '', $matches[1] ) );
+}
 function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
 function get_stylesheet_directory_uri() { return 'https://example.test/wp-content/themes/ugolini-group'; }
 function wp_get_attachment_url( $id ) { return 'https://example.test/wp-content/uploads/hero.jpg'; }
@@ -17,6 +24,7 @@ function is_tax( $taxonomy ) { return true; }
 function get_queried_object() { return (object) array( 'slug' => 'pesto' ); }
 function check( $ok, $why ) { if ( ! $ok ) throw new RuntimeException( $why ); }
 require __DIR__ . '/../inc/wordpress-content.php';
+require __DIR__ . '/../functions.php';
 $source = 'https://example.test/wp-content/themes/ugolini-group/assets/images/hero.jpg';
 $target = 'https://example.test/wp-content/uploads/hero.jpg';
 check( ugolini_wp_media_markup( '<img src="' . $source . '?v=1">' ) === '<img src="' . $target . '?v=1">', 'Absolute media URLs preserve queries and avoid doubled hostnames.' );
@@ -41,4 +49,16 @@ check( str_contains( file_get_contents( __DIR__ . '/../templates/front-page.html
 foreach ( array( 'data', 'patterns', 'assets/images', 'assets/videos', 'assets/documents', 'migration', 'inc/homepage-content' ) as $directory ) check( ! is_dir( __DIR__ . '/../' . $directory ), 'Duplicate content directory remains: ' . $directory );
 check( ! str_contains( $theme, 'file_get_contents' ), 'Theme content never reads a repository dataset.' );
 check( ! str_contains( file_get_contents( __DIR__ . '/../inc/wordpress-content.php' ), 'remote-media-sources.json' ), 'The finished migration has no import manifest dependency.' );
+$rendered_blocks = array( 944 => '<section data-testimonials>Shared reviews</section>', 2947 => '<section class="ugolini-product-story">CaviarEat</section>' );
+foreach ( array( 651, 653, 655 ) as $id ) {
+ $query_id = $id;
+ $instance = (object) array( 'context' => array( 'postId' => $id ) );
+ check( ugolini_group_native_product_outro( '<main>Existing product</main>', array(), $instance ) === '<main>Existing product</main>' . $rendered_blocks[944] . $rendered_blocks[2947], 'Each independent product reuses the two WordPress sections, in order.' );
+ check( ugolini_group_native_product_outro( 'Nested post', array(), (object) array( 'context' => array( 'postId' => 17 ) ) ) === 'Nested post', 'Do not append to nested post content.' );
+}
+$query_id = 17;
+check( ugolini_group_native_product_outro( 'Regular product', array(), (object) array( 'context' => array( 'postId' => 17 ) ) ) === 'Regular product', 'Other pages keep their existing sections.' );
+$query_id = 651; $in_admin = true;
+check( ugolini_group_native_product_outro( 'Editor content', array(), (object) array( 'context' => array( 'postId' => 651 ) ) ) === 'Editor content', 'Editors retain the original product content.' );
+unset( $query_id, $in_admin );
 echo "Passed: WordPress fragments, media URLs and carousel JSON, independent product exclusions, collection selection, retired imports and database homepage.\n";

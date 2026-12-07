@@ -1414,6 +1414,13 @@ function ugolini_group_native_beluga_pages( $collection = '' ) {
 	} ) );
 }
 
+/** Reuse the WordPress testimonials and CaviarEat closing panel on the independent pages. */
+function ugolini_group_native_product_outro( $html, $block, $instance ) {
+	if ( is_admin() || ! is_page( array_keys( ugolini_group_native_beluga_products() ) ) || (int) ( $instance->context['postId'] ?? 0 ) !== get_queried_object_id() ) return $html;
+	return $html . do_blocks( '<!-- wp:block {"ref":944} /--><!-- wp:block {"ref":2947} /-->' );
+}
+add_filter( 'render_block_core/post-content', 'ugolini_group_native_product_outro', 20, 3 );
+
 // The native pages keep the former /products/ URLs without loading a commerce product.
 add_filter( 'request', static function ( $query ) {
 	$path = trim( wp_parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
