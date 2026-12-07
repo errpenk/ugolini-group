@@ -1,3 +1,28 @@
+# Ugolini WordPress content ownership
+
+WordPress owns existing articles, page content, shared content blocks, event records,
+and media. SureCart owns product records, prices, variants, stock and purchasing.
+GitHub owns presentation code and the historical one-time import sources.
+
+Use Tools → Ugolini WordPress Content to run/resume the explicit migration.
+It preserves existing records and drafts, imports content sections into editable
+WordPress blocks, copies bundled media using content hashes, and switches readers
+only after the import finishes. Pages 651, 653 and 655 are excluded byte for byte.
+The migration is idempotent and existing content is never reseeded on theme updates.
+
+Use Pages → Ugolini Content Blocks for shared sections and product editorial blocks.
+Use Events for event copy, dates and featured images. News and Blog read published
+WordPress records directly. Existing prices and purchasing continue through SureCart.
+
+Before the first run, download the administrator-only content/source backup.
+Do not commit that backup: it includes draft content and local site options.
+
+Validation: `php tests/wordpress-content.php`; PHP syntax checks.
+The older theme-regressions.mjs suite already fails against the pre-migration live
+source on its stale mobile-menu CSS expectation.
+
+---
+
 # Ugolini Group block theme — version 6
 
 Uploadable Full Site Editing theme for the independent `ugolinigroup.com`

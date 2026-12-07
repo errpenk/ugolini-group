@@ -89,8 +89,8 @@ for (const link of document.querySelectorAll('a[href]')) {
 	const sections = [...document.querySelectorAll('.ugolini-faq-sections > .ugolini-faq-section')];
 	if (sections.length < 3) return;
 	const images = [
-		'/wp-content/themes/ugolini-group/assets/images/faq/divider-one.jpg',
-		'/wp-content/themes/ugolini-group/assets/images/faq/divider-two.jpg',
+		window.ugoliniContentMedia?.['/wp-content/themes/ugolini-group/assets/images/faq/divider-one.jpg'] || '',
+		window.ugoliniContentMedia?.['/wp-content/themes/ugolini-group/assets/images/faq/divider-two.jpg'] || '',
 	];
 	sections[1].classList.add('ugolini-faq-section--products');
 	sections[2].classList.add('ugolini-faq-section--orders');
@@ -793,7 +793,7 @@ for (const menu of document.querySelectorAll('.ugolini-primary-navigation .wp-bl
 		}
 		carousel.classList.add('ugolini-carousel');
 		first.classList.add('ugolini-carousel__slide', 'is-active');
-		for (const url of urls) {
+		for (const url of carousel.dataset.carouselImages ? JSON.parse(carousel.dataset.carouselImages) : urls) {
 			const slide = first.cloneNode();
 			slide.dataset.src = new URL(url, first.src).href;
 			slide.removeAttribute('src');
@@ -859,7 +859,7 @@ for (const menu of document.querySelectorAll('.ugolini-primary-navigation .wp-bl
 		};
 		(carousel.classList.contains('ugolini-product-story__media') ? carousel.parentElement : carousel).append(nav);
 		buttons[active].classList.add('is-active');
-		if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!carousel.matches(':hover, :focus-within')) show(active + 1); }, 8000);
+		if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!carousel.matches(':hover, :focus-within')) show(active + 1); }, carousel.classList.contains('ugolini-hero') ? 2000 : 8000);
 	}
 })();
 

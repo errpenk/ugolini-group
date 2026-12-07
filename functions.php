@@ -89,6 +89,7 @@ add_action( 'after_setup_theme', 'ugolini_group_setup' );
  * @return string
  */
 function ugolini_group_page_pattern_content( $file ) {
+	if ( ugolini_wp_content_ready() ) return ugolini_wp_fragment( 'pattern-' . $file );
 	$path = get_theme_file_path( 'patterns/' . $file . '.php' );
 	if ( ! is_readable( $path ) ) {
 		return '';
@@ -230,7 +231,6 @@ function ugolini_group_seed_preview_pages() {
 		update_option( 'ugolini_group_pages_662_seeded', 1, false );
 	}
 }
-add_action( 'init', 'ugolini_group_seed_preview_pages', 99 );
 
 /** Create or refresh the gallery page without touching other pages. */
 function ugolini_group_seed_gallery_page() {
@@ -246,7 +246,6 @@ function ugolini_group_seed_gallery_page() {
 	}
 	if ( ! is_wp_error( $result ) ) update_option( 'ugolini_group_gallery_page_v18_seeded', 1, false );
 }
-add_action( 'init', 'ugolini_group_seed_gallery_page', 100 );
 
 
 /** Refresh only Chi siamo for the v6.64 family-image update. */
@@ -263,7 +262,6 @@ function ugolini_group_refresh_about_664() {
 		}
 	}
 }
-add_action( 'init', 'ugolini_group_refresh_about_664', 100 );
 
 /** Refresh Home once for the v6.65.55 image update. */
 function ugolini_group_refresh_home_6655() {
@@ -279,7 +277,6 @@ function ugolini_group_refresh_home_6655() {
 		}
 	}
 }
-add_action( 'init', 'ugolini_group_refresh_home_6655', 100 );
 
 /** Publish the current support and policy content while retaining WordPress revisions. */
 function ugolini_group_refresh_support_66573() {
@@ -312,7 +309,6 @@ function ugolini_group_refresh_support_66573() {
 	flush_rewrite_rules( false );
 	update_option( 'ugolini_group_support_66573_refreshed', 1, false );
 }
-add_action( 'init', 'ugolini_group_refresh_support_66573', 101 );
 
 /** Publish the three editorial closing carousels, retaining page revisions. */
 function ugolini_group_refresh_context_carousels_66574() {
@@ -326,7 +322,6 @@ function ugolini_group_refresh_context_carousels_66574() {
 	}
 	update_option( 'ugolini_group_context_carousels_66574_refreshed', 1, false );
 }
-add_action( 'init', 'ugolini_group_refresh_context_carousels_66574', 102 );
 
 /** Refresh the published B2B copy once, retaining the previous WordPress revision. */
 function ugolini_group_refresh_b2b_66586() {
@@ -337,7 +332,6 @@ function ugolini_group_refresh_b2b_66586() {
 	$result = wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ), true );
 	if ( ! is_wp_error( $result ) ) update_option( 'ugolini_group_b2b_66586_refreshed', 1, false );
 }
-add_action( 'init', 'ugolini_group_refresh_b2b_66586', 103 );
 
 /** Publish the customer and commercial support layout with a recoverable page revision. */
 function ugolini_group_refresh_support_66587() {
@@ -348,7 +342,6 @@ function ugolini_group_refresh_support_66587() {
 	$result = wp_update_post( array( 'ID' => $page->ID, 'post_title' => 'Supporto', 'post_content' => $content ), true );
 	if ( ! is_wp_error( $result ) ) update_option( 'ugolini_group_support_66587_refreshed', 1, false );
 }
-add_action( 'init', 'ugolini_group_refresh_support_66587', 104 );
 
 /** Publish the revised first screen, B2B copy and Supporto layout with page revisions. */
 function ugolini_group_refresh_pages_66588() {
@@ -366,7 +359,6 @@ function ugolini_group_refresh_pages_66588() {
 	}
 	update_option( 'ugolini_group_pages_66588_refreshed', 1, false );
 }
-add_action( 'init', 'ugolini_group_refresh_pages_66588', 105 );
 
 /** Add the closing home carousel to the published contact page once. */
 function ugolini_group_refresh_contact_carousel_66576() {
@@ -380,7 +372,6 @@ function ugolini_group_refresh_contact_carousel_66576() {
 	}
 	update_option( 'ugolini_group_contact_carousel_66576_refreshed', 1, false );
 }
-add_action( 'init', 'ugolini_group_refresh_contact_carousel_66576', 102 );
 
 /** Keep the public Blog label and card excerpts aligned with the theme preview. */
 function ugolini_group_refresh_blog_presentation() {
@@ -392,7 +383,6 @@ function ugolini_group_refresh_blog_presentation() {
 		update_option( 'ugolini_group_blog_630_refreshed', 1, false );
 	}
 }
-add_action( 'init', 'ugolini_group_refresh_blog_presentation', 101 );
 
 /**
  * WordPress imported several manual excerpts as a few characters only. Build a
@@ -425,14 +415,6 @@ function ugolini_group_render_blog_excerpt( $block_content, $block ) {
 	}
 
 	$content = html_entity_decode( wp_strip_all_tags( strip_shortcodes( get_post_field( 'post_content', $post_id ) ) ), ENT_QUOTES | ENT_HTML5, get_bloginfo( 'charset' ) );
-	$data    = json_decode( (string) file_get_contents( get_theme_file_path( 'data/blog-posts.json' ) ), true );
-	$slug    = basename( untrailingslashit( (string) wp_parse_url( $match[1], PHP_URL_PATH ) ) );
-	foreach ( is_array( $data ) ? $data : array() as $article ) {
-		if ( isset( $article['slug'], $article['content'] ) && $slug === $article['slug'] ) {
-			$content = html_entity_decode( wp_strip_all_tags( $article['content'] ), ENT_QUOTES | ENT_HTML5, get_bloginfo( 'charset' ) );
-			break;
-		}
-	}
 	$excerpt = wp_trim_words( preg_replace( '/\s+/u', ' ', trim( $content ) ), 32, '…' );
 	if ( ! $excerpt ) {
 		return $block_content;
@@ -521,12 +503,11 @@ add_filter( 'render_block_core/html', static function ( $html ) {
 /** Give the visible homepage cover priority without changing saved block content. */
 add_filter( 'render_block_core/cover', static function ( $html, $block ) {
 	if ( ! is_front_page() || ! str_contains( $block['attrs']['className'] ?? '', 'ugolini-hero' ) ) return $html;
-	$small = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini-800.webp' ) );
-	$large = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini.webp' ) );
-	$html = preg_replace_callback( '/<img\b(?=[^>]*\bclass="[^"]*\bwp-block-cover__image-background\b)[^>]*>/', static function ( $match ) use ( $small, $large ) {
+	$large = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini.jpeg' ) );
+	$html = preg_replace_callback( '/<img\b(?=[^>]*\bclass="[^"]*\bwp-block-cover__image-background\b)[^>]*>/', static function ( $match ) use ( $large ) {
 		$image = preg_replace( '/\s+(?:loading|fetchpriority|decoding|srcset|sizes|width|height)="[^"]*"/', '', $match[0] );
-		$image = preg_replace( '/\s+src="[^"]*"/', ' src="' . $small . '"', $image, 1 );
-		$attrs = ' fetchpriority="high" decoding="async" width="1600" height="659" srcset="' . $small . ' 800w, ' . $large . ' 1600w" sizes="(max-width: 767px) 60vw, 100vw"';
+		$image = preg_replace( '/\s+src="[^"]*"/', ' src="' . $large . '"', $image, 1 );
+		$attrs = ' fetchpriority="high" decoding="async" width="1600" height="659"';
 		return str_replace( '<img ', '<img' . $attrs . ' ', $image );
 	}, $html, 1 );
 	return $html;
@@ -535,9 +516,8 @@ add_filter( 'render_block_core/cover', static function ( $html, $block ) {
 /** Start the visible hero request before the browser reaches the page body. */
 add_action( 'wp_head', static function () {
 	if ( ! is_front_page() ) return;
-	$small = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini-800.webp' ) );
-	$large = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini.webp' ) );
-	echo '<link rel="preload" as="image" href="' . $small . '" imagesrcset="' . $small . ' 800w, ' . $large . ' 1600w" imagesizes="(max-width: 767px) 60vw, 100vw" fetchpriority="high">' . "\n";
+	$large = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini.jpeg' ) );
+	echo '<link rel="preload" as="image" href="' . $large . '" fetchpriority="high">' . "\n";
 } );
 
 /** Keep the catalogue image current when the B2B pattern is saved in a page. */
@@ -625,7 +605,6 @@ function ugolini_group_reset_template_overrides() {
 	}
 	update_option( 'ugolini_group_templates_625_reset', 1, false );
 }
-add_action( 'wp_loaded', 'ugolini_group_reset_template_overrides', 5 );
 
 /**
  * Copy a bundled recipe image into the media library and reuse it thereafter.
@@ -775,7 +754,6 @@ function ugolini_group_seed_recipe_posts() {
 		update_option( 'ugolini_group_posts_624_seeded', 1, false );
 	}
 }
-add_action( 'init', 'ugolini_group_seed_recipe_posts', 100 );
 
 /** Publish the new spaghetti article on installations that already seeded the blog. */
 function ugolini_group_seed_spaghetti_article() {
@@ -811,7 +789,6 @@ function ugolini_group_seed_spaghetti_article() {
 		return;
 	}
 }
-add_action( 'init', 'ugolini_group_seed_spaghetti_article', 101 );
 
 /** Read the 20-product dataset that powers the local preview. */
 function ugolini_group_bundled_products() {
@@ -858,22 +835,8 @@ function ugolini_group_bundled_product_images() {
 
 /** Render the identical product-card markup used by the generated preview. */
 function ugolini_group_preview_product_grid( $limit = 20 ) {
-	$products = array_slice( ugolini_group_bundled_products(), 0, absint( $limit ) );
-	$images   = ugolini_group_bundled_product_images();
-	$html     = '';
-	foreach ( $products as $product ) {
-		$slug       = sanitize_title( $product['slug'] );
-		$post       = get_page_by_path( $slug, OBJECT, 'sc_product' );
-		$link       = $post ? get_permalink( $post ) : home_url( '/products/' . $slug . '/' );
-		$image      = $images[ $slug ] ?? '';
-		$price      = number_format( (float) $product['current_price'], 2, ',', '.' ) . ' €';
-		$name       = $product['official_product_name'];
-		$collection = $product['collections'];
-		$html      .= '<article class="ugolini-product-card preview-product-card" data-product-card data-name="' . esc_attr( strtolower( $name ) ) . '" data-collections="' . esc_attr( strtolower( $collection ) ) . '" data-price="' . esc_attr( $product['current_price'] ) . '">';
-		$html      .= '<a class="preview-product-media" href="' . esc_url( $link ) . '">' . ( $image ? '<img src="' . esc_url( $image ) . '" alt="' . esc_attr( $name ) . '" loading="lazy">' : '<span aria-hidden="true"></span>' ) . '</a>';
-		$html      .= '<p class="ugolini-product-card-meta">' . esc_html( $collection ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . esc_html( $price ) . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
-	}
-	return '<div class="preview-product-grid">' . $html . '</div>';
+	$ids = get_posts( array( 'post_type' => 'sc_product', 'post_status' => 'publish', 'posts_per_page' => absint( $limit ), 'fields' => 'ids', 'orderby' => 'menu_order title', 'order' => 'ASC' ) );
+	return $ids ? ugolini_group_live_product_grid( '', $ids ) : '<div class="preview-product-grid"></div>';
 }
 
 /** Render published SureCart products before JavaScript runs, including on phones. */
@@ -885,19 +848,25 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 	}
 	$html = '';
 	$seen = array();
-	foreach ( get_posts( $args ) as $post ) {
+	$native = ugolini_group_native_beluga_products();
+	$posts = get_posts( $args );
+	if ( ! $product_ids ) $posts = array_merge( $posts, ugolini_group_native_beluga_pages() );
+	foreach ( $posts as $post ) {
+		if ( 'sc_product' === $post->post_type && in_array( $post->post_name, array_column( $native, 0 ), true ) ) continue;
 		$key = get_post_meta( $post->ID, 'sc_id', true ) ?: $post->ID;
 		if ( isset( $seen[ $key ] ) ) continue;
 		$seen[ $key ] = true;
 		$terms = get_the_terms( $post, 'sc_collection' );
 		$terms = is_array( $terms ) ? $terms : array();
+		if ( isset( $native[ $post->ID ] ) ) $terms = array( (object) array( 'name' => $native[ $post->ID ][2], 'slug' => $native[ $post->ID ][1] ), (object) array( 'name' => 'Caviale e mare', 'slug' => 'caviale-e-mare' ) );
 		$names = implode( ' | ', wp_list_pluck( $terms, 'name' ) );
 		$term_slugs = wp_list_pluck( $terms, 'slug' );
 		$slugs = implode( '|', $term_slugs );
 		$name = get_the_title( $post );
 		$link = get_permalink( $post );
 		$image = get_the_post_thumbnail_url( $post, 'large' );
-		$price = (float) get_post_meta( $post->ID, 'min_price_amount', true );
+		if ( ! $image && isset( $native[ $post->ID ] ) && preg_match( '~<img\b[^>]*\bsrc="([^"]+)"~', $post->post_content, $match ) ) $image = html_entity_decode( $match[1], ENT_QUOTES );
+		$price = isset( $native[ $post->ID ] ) ? 0 : (float) get_post_meta( $post->ID, 'min_price_amount', true );
 		$html .= '<article class="ugolini-product-card preview-product-card" data-product-card data-name="' . esc_attr( strtolower( $name ) ) . '" data-collections="' . esc_attr( $slugs ) . '" data-price="' . esc_attr( $price ?: '' ) . '"' . ( $collection && ! in_array( $collection, $term_slugs, true ) ? ' hidden' : '' ) . '>';
 		$html .= '<a class="preview-product-media" href="' . esc_url( $link ) . '">' . ( $image ? '<img src="' . esc_url( $image ) . '" alt="' . esc_attr( $name ) . '" loading="lazy">' : '<span aria-hidden="true"></span>' );
 		if ( $related ) {
@@ -905,7 +874,7 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 			$html .= '<span class="ugolini-related-overlay" aria-hidden="true"><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( $description ?: 'Scopri il prodotto' ) . '</span></span>';
 		}
 		$html .= '</a>';
-		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . esc_html( $price > 0 ? number_format( $price, 2, ',', '.' ) . ' €' : 'Prezzo su richiesta' ) . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
+		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . esc_html( 651 === $post->ID ? 'Prezzo su Amazon' : ( $price > 0 ? number_format( $price, 2, ',', '.' ) . ' €' : 'Prezzo su richiesta' ) ) . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
 	}
 	return '<div class="preview-product-grid">' . $html . '</div>';
 }
@@ -1002,7 +971,6 @@ function ugolini_group_seed_product_details() {
 		update_option( 'ugolini_group_products_624_seeded', 1, false );
 	}
 }
-add_action( 'init', 'ugolini_group_seed_product_details', 101 );
 
 /** Expand dynamic theme tokens even when a nested pattern saved them as text. */
 function ugolini_group_expand_legacy_shortcodes( $content ) {
@@ -1216,7 +1184,7 @@ function ugolini_group_collection_count( $term ) {
 		)
 	);
 
-	return (int) $query->found_posts;
+	return (int) $query->found_posts + count( ugolini_group_native_beluga_pages( $term->slug ) );
 }
 
 /** Render the desktop Shop mega menu from real SureCart collections. */
@@ -1285,6 +1253,7 @@ add_shortcode( 'ugolini_collection_tabs', 'ugolini_group_collection_tabs_shortco
 
 /** Render an image-led, collapsible introduction for the current collection. */
 function ugolini_group_collection_editorial_shortcode() {
+	if ( ugolini_wp_content_ready() ) return ugolini_wp_collection_editorial();
 	$copy = array(
 		'caviareat'       => array( 'CaviarEat', 'Caviale di storione, caviale vegano e altre specialità della collezione.', 'La gamma comprende caviali di storione, caviale vegano e filetti di acciughe. Consulta la singola scheda per conoscere le caratteristiche di ogni prodotto.' ),
 		'luxureat'        => array( 'LuxurEat', 'Tartufi, caviali, tartare e altre specialità gourmet.', 'La collezione riunisce tartufi, caviali, tartare di pesce, oli, salse e preparazioni al tartufo. Ogni referenza conserva ingredienti, formati e indicazioni propri.' ),
@@ -1370,6 +1339,7 @@ function ugolini_group_icon( $name, $label = '' ) {
 
 /** Read and validate the single event data source shared by Home and Events. */
 function ugolini_group_events_data() {
+	if ( ugolini_wp_content_ready() ) return ugolini_wp_events();
 	static $events = null;
 	if ( null !== $events ) return $events;
 	$path = get_theme_file_path( 'data/events.json' );
@@ -1524,6 +1494,7 @@ function ugolini_group_register_news() {
 add_action( 'init', 'ugolini_group_register_news', 0 );
 
 function ugolini_group_news_data() {
+	if ( ugolini_wp_content_ready() ) return array();
 	$data = json_decode( (string) file_get_contents( get_theme_file_path( 'data/events.json' ) ), true );
 	return array_values( array_filter( is_array( $data ) ? $data : array(), static fn( $item ) => is_array( $item ) && ( $item['kind'] ?? '' ) === 'news' && ! empty( $item['id'] ) && ! empty( $item['title'] ) ) );
 }
@@ -1607,7 +1578,6 @@ function ugolini_group_import_news() {
 		return;
 	}
 }
-add_action( 'admin_init', 'ugolini_group_import_news', 30 );
 
 function ugolini_group_news_archive() {
 	if ( ugolini_group_requested_event() ) return '';
@@ -1635,6 +1605,7 @@ add_shortcode( 'ugolini_news', 'ugolini_group_news_archive' );
 
 /** Collection-aware editorial and cooking blocks for product pages. */
 function ugolini_group_product_story_shortcode() {
+	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_story_shortcode' );
 	$terms = is_singular() ? wp_get_post_terms( get_the_ID(), 'sc_collection' ) : array();
 	$term  = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
 	$slug = $term instanceof WP_Term ? $term->slug : 'salse-tartufo';
@@ -1681,6 +1652,7 @@ function ugolini_group_product_editorial_media( $post_id = 0 ) {
 
 /** Series-specific tasting and use guide. Product labels remain the authority. */
 function ugolini_group_product_guide_shortcode() {
+	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_guide_shortcode' );
 	$terms = is_singular() ? wp_get_post_terms( get_the_ID(), 'sc_collection' ) : array();
 	$term  = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
 	$slug  = $term instanceof WP_Term ? $term->slug : 'salse-tartufo';
@@ -1795,6 +1767,7 @@ function ugolini_group_product_editorial_banner( $slug ) {
 
 /** Collection editorial, rendered as its own section immediately after product details. */
 function ugolini_group_product_editorial() {
+	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_editorial' );
 	$post_id = get_queried_object_id();
 	if ( ! is_singular( 'sc_product' ) ) return '';
 	$terms = wp_get_post_terms( $post_id, 'sc_collection' );
@@ -1870,6 +1843,7 @@ function ugolini_group_product_editorial() {
 }
 /** Product pair films shown before the collection guide. */
 function ugolini_group_product_films() {
+	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_films' );
 	if ( ! is_singular( 'sc_product' ) ) return '';
 	$path = get_theme_file_path( 'data/product-films.json' );
 	$data = is_readable( $path ) ? json_decode( file_get_contents( $path ), true ) : null;
@@ -1905,6 +1879,7 @@ function ugolini_group_product_films() {
 }
 /** Five portrait films shared by every product in the same collection. */
 function ugolini_group_collection_films() {
+	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_collection_films' );
 	if ( ! is_singular( 'sc_product' ) ) return '';
 	$collections = array( 'caviareat', 'luxureat', 'marmellate', 'olio-al-tartufo', 'pesto', 'salse-funghi', 'salse-tartufo', 'sughi', 'tin-caviar', 'truffleat' );
 	$terms = wp_get_post_terms( get_queried_object_id(), 'sc_collection' );
@@ -1951,7 +1926,7 @@ add_filter( 'render_block', 'ugolini_group_caviareat_editorial_after_details', 1
 
 /** Keep only the eight public editorial pages in the WordPress page sitemap. */
 function ugolini_group_public_page_slugs() {
-	return array( 'home', 'shop', 'chi-siamo', 'galleria', 'events', 'b2b', 'blog', 'faq', 'contatti', 'supporto', 'privacy-policy', 'cookie-policy', 'termini-e-condizioni', 'spedizioni-e-resi' );
+	return array( 'home', 'shop', 'chi-siamo', 'galleria', 'events', 'b2b', 'blog', 'faq', 'contatti', 'supporto', 'privacy-policy', 'cookie-policy', 'termini-e-condizioni', 'spedizioni-e-resi', 'caviale-beluga-huso-huso', 'caviale-beluga-huso-huso-blue-tin', 'caviale-beluga-100-huso-huso' );
 }
 
 add_filter( 'wp_sitemaps_posts_query_args', static function( $args, $post_type ) {
@@ -1961,6 +1936,7 @@ add_filter( 'wp_sitemaps_posts_query_args', static function( $args, $post_type )
 		$page = get_page_by_path( $slug );
 		if ( $page ) $ids[] = $page->ID;
 	}
+	$ids = array_merge( $ids, wp_list_pluck( ugolini_group_native_beluga_pages(), 'ID' ) );
 	$args['post__in'] = $ids ?: array( 0 );
 	return $args;
 }, 10, 2 );
@@ -2116,6 +2092,7 @@ add_action( 'wp_head', static function() {
 }, 20 );
 
 function ugolini_group_cooking_suggestions_shortcode() {
+	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_cooking_suggestions_shortcode' );
 	if ( ! is_singular( 'sc_product' ) ) return '';
 	$terms = wp_get_post_terms( get_queried_object_id(), 'sc_collection' );
 	$term = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
@@ -2565,6 +2542,7 @@ add_filter( 'surecart/checkout/validate', function ( $errors, $args ) {
 
 /** Prioritize the payment options offered in the Stripe Payment Element. */
 add_action( 'wp_enqueue_scripts', function () {
+	if ( is_page( array_keys( ugolini_group_native_beluga_products() ) ) ) return;
 	wp_enqueue_script( 'wp-hooks' );
 	wp_add_inline_script(
 		'wp-hooks',
@@ -2579,3 +2557,76 @@ add_filter( 'script_loader_src', function ( $src, $handle ) {
 	}
 	return add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/theme.js' ) ), $src );
 }, 10, 2 );
+
+/** These enquiry products are WordPress pages, with no commerce product or price. */
+function ugolini_group_native_beluga_products() {
+	return array(
+		651 => array( 'caviale-beluga-huso-huso', 'caviareat', 'CaviarEat' ),
+		653 => array( 'caviale-beluga-huso-huso-blue-tin', 'caviareat', 'CaviarEat' ),
+		655 => array( 'caviale-beluga-100-huso-huso', 'luxureat', 'LuxurEat' ),
+	);
+}
+
+function ugolini_group_native_beluga_pages( $collection = '' ) {
+	$products = ugolini_group_native_beluga_products();
+	$pages = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'include' => array_keys( $products ), 'numberposts' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' ) );
+	return array_values( array_filter( $pages, static function ( $page ) use ( $products, $collection ) {
+		return ! $collection || 'caviale-e-mare' === $collection || $products[ $page->ID ][1] === $collection;
+	} ) );
+}
+
+// The native pages keep the former /products/ URLs without loading a commerce product.
+add_filter( 'request', static function ( $query ) {
+	$path = trim( wp_parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ), '/' );
+	foreach ( ugolini_group_native_beluga_products() as $id => $product ) {
+		if ( 'products/' . $product[0] === $path && 'publish' === get_post_status( $id ) ) return array( 'page_id' => $id, 'post_type' => 'page' );
+	}
+	return $query;
+}, 100 );
+
+// Keep the familiar header links without instantiating the remote cart on enquiry pages.
+add_filter( 'pre_do_shortcode_tag', static function ( $output, $tag ) {
+	if ( 'ugolini_header_commerce' !== $tag || ! is_page( array_keys( ugolini_group_native_beluga_products() ) ) ) return $output;
+	return '<a class="ugolini-header-icon" href="' . esc_url( home_url( '/customer-dashboard/' ) ) . '" aria-label="Account">' . ugolini_group_icon( 'user' ) . '</a><a class="ugolini-header-icon" href="' . esc_url( home_url( '/checkout/' ) ) . '" aria-label="Carrello">' . ugolini_group_icon( 'shopping-bag' ) . '</a>';
+}, 10, 2 );
+
+add_filter( 'pre_render_block', static function ( $output, $block ) {
+	return is_page( array_keys( ugolini_group_native_beluga_products() ) ) && str_starts_with( $block['blockName'] ?? '', 'surecart/' ) ? '' : $output;
+}, 5, 2 );
+
+function ugolini_group_native_beluga_assets() {
+	if ( ! is_page( array_keys( ugolini_group_native_beluga_products() ) ) ) return;
+	$styles = wp_styles();
+	foreach ( $styles->queue as $handle ) {
+		if ( preg_match( '/surecart|stripe/i', $handle . ' ' . ( $styles->registered[ $handle ]->src ?? '' ) ) ) wp_dequeue_style( $handle );
+	}
+	$scripts = wp_scripts();
+	foreach ( $scripts->queue as $handle ) {
+		if ( preg_match( '/surecart|stripe/i', $handle . ' ' . ( $scripts->registered[ $handle ]->src ?? '' ) ) ) wp_dequeue_script( $handle );
+	}
+	$modules = wp_script_modules();
+	if ( method_exists( $modules, 'get_queue' ) ) {
+		foreach ( $modules->get_queue() as $id ) {
+			if ( preg_match( '/surecart|stripe/i', $id ) ) wp_dequeue_script_module( $id );
+		}
+	}
+}
+add_action( 'wp_enqueue_scripts', 'ugolini_group_native_beluga_assets', PHP_INT_MAX );
+add_action( 'wp_head', 'ugolini_group_native_beluga_assets', 7 );
+add_action( 'wp_footer', 'ugolini_group_native_beluga_assets', 0 );
+
+// Suppress the commerce catalogue discovery link on the three independent pages.
+add_filter( 'pre_option_surecart_agent_catalog_enabled', static function ( $value ) {
+	return is_page( array_keys( ugolini_group_native_beluga_products() ) ) ? 0 : $value;
+} );
+
+// Fail closed if a later plugin tries to contact a payment service on these pages.
+add_filter( 'pre_http_request', static function ( $response, $args, $url ) {
+	if ( ! preg_match( '/surecart|stripe/i', wp_parse_url( $url, PHP_URL_HOST ) ?? '' ) ) return $response;
+	$path = trim( wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
+	foreach ( ugolini_group_native_beluga_products() as $product ) {
+		if ( 'products/' . $product[0] === $path ) return new WP_Error( 'ugolini_independent_product', 'Payment services are disabled for this WordPress product page.' );
+	}
+	return $response;
+}, 0, 3 );
+require_once __DIR__ . '/inc/wordpress-content.php';
