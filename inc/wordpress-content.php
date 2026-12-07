@@ -89,7 +89,10 @@ add_action( 'init', static function () {
 
 function ugolini_wp_collection_editorial() {
 	$current = is_tax( 'sc_collection' ) ? get_queried_object()->slug : '';
-	return preg_replace_callback( '~(<section\b[^>]*data-collection-editorial="([^"]*)")(?: hidden)?(>)~', static fn( $m ) => $m[1] . ( $m[2] === $current ? '' : ' hidden' ) . $m[3], ugolini_wp_fragment( 'collection-editorial' ) );
+	$terms = get_terms( array( 'taxonomy' => 'sc_collection', 'hide_empty' => true ) );
+	$allowed = array_merge( array( '' ), is_wp_error( $terms ) ? array() : wp_list_pluck( $terms, 'slug' ) );
+	$html = preg_replace_callback( '~<section\b[^>]*data-collection-editorial="([^"]*)"[^>]*>.*?</section>~s', static fn( $m ) => in_array( $m[1], $allowed, true ) ? $m[0] : '', ugolini_wp_fragment( 'collection-editorial' ) );
+	return preg_replace_callback( '~(<section\b[^>]*data-collection-editorial="([^"]*)")(?: hidden)?(>)~', static fn( $m ) => $m[1] . ( $m[2] === $current ? '' : ' hidden' ) . $m[3], $html );
 }
 
 add_action( 'init', static function () {
@@ -316,7 +319,14 @@ function ugolini_wp_verify_import() {
 add_action( 'wp_ajax_ugolini_wp_content_import', static function () {
 	if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Forbidden', 403 );
 	check_ajax_referer( 'ugolini_wp_content_import' );
-	if ( ugolini_wp_content_ready() ) wp_send_json_success( ugolini_wp_verify_import() );
+	if ( ugolini_wp_content_ready() ) {
+		$pending = array_diff( json_decode( file_get_contents( __DIR__ . '/remote-media-sources.json' ), true ), array_keys( get_option( 'ugolini_wp_media', array() ) ) );
+		try {
+			foreach ( array_slice( $pending, 0, 3 ) as $source ) ugolini_wp_import_remote( $source );
+			if ( $pending ) do_action( 'litespeed_purge_all' );
+		} catch ( Throwable $error ) { wp_send_json_error( $error->getMessage() ); }
+		wp_send_json_success( count( $pending ) > 3 ? array( 'phase' => 'missing-media', 'remaining' => count( $pending ) - 3 ) : ugolini_wp_verify_import() );
+	}
 	if ( ! add_option( 'ugolini_wp_import_lock', time(), '', false ) ) {
 		if ( time() - (int) get_option( 'ugolini_wp_import_lock' ) < 120 ) wp_send_json_error( 'Another synchronization is running.' );
 		delete_option( 'ugolini_wp_import_lock' );

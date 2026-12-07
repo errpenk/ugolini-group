@@ -9,6 +9,9 @@ function get_queried_object_id() { return 99; }
 function wp_parse_url( $url, $component ) { return parse_url( $url, $component ); }
 function wp_get_attachment_url( $id ) { return 'https://example.test/wp-content/uploads/hero.jpg'; }
 function get_post( $id ) { return (object) array( 'post_status' => 'publish', 'post_content' => $id === 1 ? '<h1>Edited in WordPress</h1>' : '<section data-collection-editorial="" hidden>All</section><section data-collection-editorial="pesto" hidden>Pesto</section>' ); }
+function get_terms( $args ) { return array( (object) array( 'slug' => 'pesto' ) ); }
+function is_wp_error( $value ) { return false; }
+function wp_list_pluck( $items, $key ) { return array_map( static fn( $item ) => $item->$key, $items ); }
 function is_tax( $taxonomy ) { return true; }
 function get_queried_object() { return (object) array( 'slug' => 'pesto' ); }
 function check( $ok, $why ) { if ( ! $ok ) throw new RuntimeException( $why ); }
