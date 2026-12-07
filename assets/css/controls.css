@@ -5,6 +5,11 @@
 @media (min-width: 768px) { .ugolini-product-gallery { top: calc(var(--ugolini-header-height) + 1rem); height: calc(100svh - var(--ugolini-header-height) - 2rem); display: flex; flex-direction: column; justify-content: center; margin-top: -1.5rem !important; } }
 @media (min-width: 768px) { .ugolini-sticky-product__image { display: block; } }
 .ugolini-header-actions .ugolini-header-icon { border-radius: 999px; }
+body:not(.wp-admin) .ugolini-header-actions .ugolini-header-icon:focus-visible {
+	outline: none !important;
+	background: var(--ug-ui-fill, #171714) !important;
+	color: var(--ug-ui-on-fill, #fff) !important;
+}
 body #gt_float_wrapper .gt_float_switcher,
 body #gt_float_wrapper .gt_options { transition: none !important; }
 body #gt_float_wrapper .gt_options { transform: none !important; opacity: 1 !important; }
