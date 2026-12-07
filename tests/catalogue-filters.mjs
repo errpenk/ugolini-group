@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../assets/js/catalogue-parity.js', import.meta.url), 'utf8');
+const matching = source.slice(source.indexOf('\tconst priceOf ='), source.indexOf('\tconst renderChips ='));
+const context = { search: { value: '' }, collection: 'pesto' };
+vm.runInNewContext(`${matching}\nthis.matches = matches;`, context);
+const card = (terms, price) => ({ dataset: { name: 'pesto rosso', collections: terms, price } });
+const pesto = card('pesto|ugolini-gourmet', '4.95');
+const other = card('pesto|truffleat', '6');
+const request = card('pesto|ugolini-gourmet', '');
+const all = { brands: [], min: '', max: '' };
+assert(context.matches(pesto, all));
+assert(context.matches(request, all), 'Enquiry products remain visible without a price condition');
+assert(!context.matches(card('sughi|ugolini-gourmet', '4'), all), 'Category restricts the result');
+const filtered = { brands: ['ugolini-gourmet'], min: '4', max: '5' };
+assert(context.matches(pesto, filtered), 'Brand and category intersect, with inclusive prices');
+assert(!context.matches(other, filtered));
+assert(!context.matches(request, filtered), 'Missing prices must not be treated as zero');
+assert(!context.matches(pesto, { ...all, max: '0' }), 'A zero price is an active bound');
+assert(context.matches(pesto, { ...filtered, min: '4.95', max: '4.95' }));
+assert(context.matches(other, { ...all, brands: ['truffleat', 'ugolini-gourmet'] }), 'Brands within the group are alternatives');
+assert(context.matches(pesto, { ...filtered, min: '100' }, false), 'Range hints ignore the draft price condition');
+context.search.value = '  ROSSO ';
+assert(context.matches(pesto, filtered));
+context.search.value = 'caviale';
+assert(!context.matches(pesto, all), 'Search still combines with filters');
+
+const routing = source.slice(source.indexOf('\tconst selectedSlug ='), source.indexOf('\tconst syncSelection =')) +
+	source.slice(source.indexOf('\tconst routeCollection ='), source.indexOf('\tconst heroImages ='));
+for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/collections/caviareat/?min=80', '/ugolini-gourmet/', '/products/?brand=caviareat,truffleat']) {
+	const route = { location: new URL(path, 'https://example.test'), URL, URLSearchParams,
+		categories: ['', 'pesto', 'sughi'].map(slug => ({ dataset: { shopCollection: slug } })),
+		brandNames: new Map(['caviareat', 'ugolini-gourmet', 'truffleat'].map(slug => [slug, slug])),
+		collection: '', applied: all, update() {}, history: { pushState(_, __, value) { route.written = value; } } };
+	vm.runInNewContext(`${routing}\nthis.readRoute = readRoute; this.writeRoute = writeRoute;`, route);
+	route.readRoute();
+	const before = JSON.stringify({ category: route.collection, applied: route.applied });
+	route.writeRoute();
+	route.location = new URL(route.written, 'https://example.test');
+	route.readRoute();
+	assert.equal(JSON.stringify({ category: route.collection, applied: route.applied }), before, `Reload/back preserves filters: ${path}`);
+	route.location = new URL('/collections/pesto/?brand=unknown&min=NaN&max=-1', 'https://example.test');
+	route.readRoute();
+	assert.equal(JSON.stringify(route.applied), JSON.stringify(all), 'Invalid query parameters are ignored');
+}
+console.log('Passed: brand/category/price/search combinations, enquiry prices, range hints and route round trips.');

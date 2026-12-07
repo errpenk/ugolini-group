@@ -338,7 +338,7 @@ function ugolini_group_preview_shop() {
 	$categories = array();
 	foreach ( ugolini_group_get_collections() as $term ) {
 		$link = '<a class="' . ( $collection === $term->slug ? 'is-active' : '' ) . '" href="' . esc_url( get_term_link( $term ) ) . '" data-shop-collection="' . esc_attr( $term->slug ) . '" data-shop-label="' . esc_attr( strtolower( $term->name ) ) . '">' . esc_html( $term->name ) . '</a>';
-		if ( in_array( $term->slug, array( 'caviareat', 'luxureat', 'tin-caviar', 'truffleat', 'ugolini-gourmet' ), true ) ) $brands .= $link;
+		if ( in_array( $term->slug, array( 'caviareat', 'luxureat', 'tin-caviar', 'truffleat', 'ugolini-gourmet' ), true ) ) $brands .= '<label><input type="checkbox" value="' . esc_attr( $term->slug ) . '" data-filter-brand data-shop-collection="' . esc_attr( $term->slug ) . '"><span>' . esc_html( $term->name ) . '</span></label>';
 		else $categories[ $term->slug ] = $link;
 	}
 	$ordered_categories = '';
@@ -347,8 +347,10 @@ function ugolini_group_preview_shop() {
 		unset( $categories[ $slug ] );
 	}
 	$ordered_categories .= implode( '', $categories );
-	$tabs = '<div class="preview-shop-tab-row"><span>Marchi</span><div class="preview-shop-tab-links">' . $all . $brands . '</div></div><div class="preview-shop-tab-row"><span>Categorie</span><div class="preview-shop-tab-links">' . $ordered_categories . '</div></div>';
-	return '<div class="alignwide preview-shop" data-preview-shop data-catalogue-complete><div class="preview-shop-bar"><div class="preview-shop-tabs">' . $tabs . '</div><div class="preview-shop-actions"><p class="ugolini-shop-count" data-shop-count aria-live="polite">' . esc_html( $count . ' prodotti' ) . '</p><button type="button" data-filter-open>' . ugolini_group_icon( 'sliders-horizontal' ) . 'Filtri</button><label><span>Cerca</span><input type="search" data-shop-search placeholder="Cerca prodotti"></label><label><span>Ordina</span><select data-shop-sort><option value="featured">In evidenza</option><option value="az">Nome, A–Z</option><option value="za">Nome, Z–A</option><option value="low">Prezzo crescente</option><option value="high">Prezzo decrescente</option></select></label></div></div><dialog class="preview-filter-dialog" data-filter-dialog><form method="dialog"><button class="preview-filter-close" value="close" aria-label="Chiudi filtri">' . ugolini_group_icon( 'x' ) . '</button><h2>Filtri</h2><fieldset><legend>Disponibilità</legend><label><input type="checkbox" checked disabled> Disponibile</label><label class="is-disabled"><input type="checkbox" disabled> Non disponibile</label></fieldset><fieldset class="preview-price-filter"><legend>Prezzo</legend><div class="preview-price-inputs"><label>Minimo € <input type="number" min="0" step="0.01" data-price-min></label><label>Massimo € <input type="number" min="0" step="0.01" data-price-max></label></div></fieldset><button type="button" data-filter-clear>Azzera filtri</button></form></dialog>' . $grid . '</div>';
+	$tabs = '<div class="preview-shop-tab-row"><span>Categorie</span><div class="preview-shop-tab-links">' . $all . $ordered_categories . '</div></div>';
+	return '<div class="alignwide preview-shop" data-preview-shop data-catalogue-complete><div class="preview-shop-bar"><div class="preview-shop-tabs">' . $tabs . '</div><div class="preview-shop-actions"><p class="ugolini-shop-count" data-shop-count aria-live="polite">' . esc_html( $count . ' prodotti' ) . '</p><button type="button" data-filter-open aria-haspopup="dialog" aria-controls="ugolini-filter-dialog">' . ugolini_group_icon( 'sliders-horizontal' ) . '<span data-filter-label>Filtri</span></button><label><span>Cerca</span><input type="search" data-shop-search placeholder="Cerca prodotti"></label><label><span>Ordina</span><select data-shop-sort><option value="featured">In evidenza</option><option value="az">Nome, A–Z</option><option value="za">Nome, Z–A</option><option value="low">Prezzo crescente</option><option value="high">Prezzo decrescente</option></select></label></div><div class="ugolini-filter-chips" data-filter-chips aria-label="Filtri applicati" hidden></div></div>' .
+		'<dialog id="ugolini-filter-dialog" class="preview-filter-dialog" data-filter-dialog aria-labelledby="ugolini-filter-title"><form><header class="ugolini-filter-header"><h2 id="ugolini-filter-title">Filtri</h2><button type="button" class="preview-filter-close" aria-label="Chiudi filtri">' . ugolini_group_icon( 'x' ) . '</button></header><div class="ugolini-filter-body"><fieldset class="ugolini-filter-brands"><legend>Marchi</legend>' . $brands . '</fieldset><fieldset class="preview-price-filter"><legend>Prezzo</legend><p class="ugolini-filter-range" data-price-range></p><div class="preview-price-inputs"><label>Minimo € <input type="number" min="0" step="0.01" inputmode="decimal" data-price-min aria-describedby="ugolini-filter-error"></label><label>Massimo € <input type="number" min="0" step="0.01" inputmode="decimal" data-price-max aria-describedby="ugolini-filter-error"></label></div><p id="ugolini-filter-error" class="ugolini-filter-error" data-filter-error role="status" hidden></p></fieldset></div><footer class="ugolini-filter-footer"><button type="button" class="wp-element-button" data-filter-clear>Azzera filtri</button><button type="submit" class="wp-element-button" data-filter-apply>Mostra prodotti</button></footer></form></dialog>' .
+		'<template data-filter-chip><button type="button"><span></span>' . ugolini_group_icon( 'x' ) . '</button></template><div class="ugolini-filter-empty" data-filter-empty hidden><p>Nessun prodotto corrisponde alla selezione.</p><button type="button" class="wp-element-button" data-results-reset>Cancella ricerca e filtri</button></div>' . $grid . '</div>';
 }
 
 /** Replace SureCart's version-dependent list wrapper with preview-identical cards. */
@@ -1389,13 +1391,12 @@ add_action( 'wp_enqueue_scripts', function () {
 	);
 } );
 
-/** Refresh the interaction script in browsers whenever its content changes. */
+/** Use the current theme scripts, including when an older plugin supplies a catalogue URL. */
 add_filter( 'script_loader_src', function ( $src, $handle ) {
-	if ( 'ugolini-group-interactions' !== $handle ) {
-		return $src;
-	}
-	return add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/theme.js' ) ), $src );
-}, 10, 2 );
+	$file = array( 'ugolini-group-interactions' => 'theme.js', 'ugolini-group-catalogue-parity' => 'catalogue-parity.js' )[ $handle ] ?? '';
+	if ( ! $file ) return $src;
+	return add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/' . $file ) ), get_theme_file_uri( 'assets/js/' . $file ) );
+}, 1000, 2 );
 
 /** These enquiry products are WordPress pages, with no commerce product or price. */
 function ugolini_group_native_beluga_products() {

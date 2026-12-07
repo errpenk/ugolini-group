@@ -2,97 +2,129 @@ const shop = document.querySelector('[data-preview-shop]');
 
 if (shop) {
 	const grid = shop.querySelector('.preview-product-grid');
+	const cards = [...grid.querySelectorAll('[data-product-card]')];
 	const count = shop.querySelector('[data-shop-count]');
-	let cards = [...shop.querySelectorAll('[data-product-card]')];
 	const search = shop.querySelector('[data-shop-search]');
 	const sort = shop.querySelector('[data-shop-sort]');
 	const minimum = shop.querySelector('[data-price-min]');
 	const maximum = shop.querySelector('[data-price-max]');
 	const dialog = shop.querySelector('[data-filter-dialog]');
+	const form = dialog.querySelector('form');
+	const open = shop.querySelector('[data-filter-open]');
+	const apply = shop.querySelector('[data-filter-apply]');
+	const error = shop.querySelector('[data-filter-error]');
+	const chips = shop.querySelector('[data-filter-chips]');
+	const brandInputs = [...shop.querySelectorAll('[data-filter-brand]')];
+	const brandNames = new Map(brandInputs.map(input => [input.value, input.nextElementSibling.textContent]));
+	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
 	let collection = '';
+	let applied = { brands: [], min: '', max: '' };
 	const priceOf = card => card.dataset.price ? Number(card.dataset.price) : Infinity;
-	minimum.removeAttribute('max');
-	maximum.removeAttribute('max');
-	minimum.min = maximum.min = '0';
-	minimum.placeholder = maximum.placeholder = '';
-
-	const loadCatalog = async () => {
-		const fields = '_fields=id,link,title,meta,sc_collection,gallery';
-		const [termsResponse, firstResponse] = await Promise.all([
-			fetch('/wp-json/wp/v2/sc_collection?per_page=100&_fields=id,name,slug,count'),
-			fetch(`/wp-json/wp/v2/sc_product?per_page=100&page=1&${fields}`),
-		]);
-		if (!termsResponse.ok || !firstResponse.ok) throw new Error('Catalogo non disponibile');
-		const terms = await termsResponse.json();
-		const products = await firstResponse.json();
-		for (let page = 2, batch = products; batch.length === 100; page++) {
-			const response = await fetch(`/wp-json/wp/v2/sc_product?per_page=100&page=${page}&${fields}`);
-			if (!response.ok) break;
-			batch = await response.json();
-			products.push(...batch);
-		}
-		if (!products.length) return;
-		const byId = new Map(terms.map(term => [term.id, term]));
-		const template = cards[0];
-		const seen = new Set();
-		const nextCards = [];
-		for (const product of products) {
-			const key = product.meta?.sc_id || product.id;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			const link = new URL(product.link, location.origin);
-			if (link.origin !== location.origin) continue;
-			const name = new DOMParser().parseFromString(product.title.rendered, 'text/html').body.textContent.trim();
-			const collections = product.sc_collection.map(id => byId.get(id)).filter(Boolean);
-			const amount = Number(product.meta?.min_price_amount) || 0;
-			const card = template.cloneNode(true);
-			card.dataset.name = name.toLowerCase();
-			card.dataset.collections = collections.map(term => term.slug).join('|');
-			card.dataset.price = amount > 0 ? String(amount) : '';
-			for (const anchor of card.querySelectorAll('a')) anchor.href = link.href;
-			const image = card.querySelector('.preview-product-media img');
-			if (product.gallery?.[0]?.url) { image.src = product.gallery[0].url; image.alt = name; }
-			else image.replaceWith(document.createElement('span'));
-			card.querySelector('.ugolini-product-card-meta').textContent = collections.map(term => term.name).join(' | ');
-			card.querySelector('h3 a').textContent = name;
-			card.querySelector('.preview-product-price').textContent = amount > 0 ? `${amount.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : 'Prezzo su richiesta';
-			nextCards.push(card);
-		}
-		if (!nextCards.length) return;
-		const tabs = shop.querySelector('.preview-shop-tabs');
-		const rows = tabs.querySelectorAll('.preview-shop-tab-row');
-		const all = rows[0].querySelector('[data-shop-collection=""]');
-		for (const row of rows) row.querySelector('.preview-shop-tab-links').replaceChildren(...row.querySelectorAll('[data-shop-collection=""]'));
-		const categoryOrder = ['caviale-e-mare', 'tartufi', 'olio-al-tartufo', 'salse-tartufo', 'sughi', 'pesto', 'salse-funghi', 'marmellate', 'altre-specialita', 'packaging-e-accessori'];
-		for (const term of terms.filter(term => term.count > 0).sort((a, b) => (categoryOrder.indexOf(a.slug) + 1 || Infinity) - (categoryOrder.indexOf(b.slug) + 1 || Infinity))) {
-			const button = all.cloneNode(true);
-			button.classList.remove('is-active');
-			button.dataset.shopCollection = term.slug;
-			button.href = term.slug === 'ugolini-gourmet' ? '/ugolini-gourmet/' : `/collections/${encodeURIComponent(term.slug)}/`;
-			button.textContent = term.name;
-			rows[['caviareat', 'luxureat', 'tin-caviar', 'truffleat', 'ugolini-gourmet'].includes(term.slug) ? 0 : 1].querySelector('.preview-shop-tab-links').append(button);
-		}
-		cards = nextCards;
-		grid.replaceChildren(...cards);
-		selectCollection(routeCollection());
+	const money = value => Number(value).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+	const quantity = value => `${value} ${value === 1 ? 'prodotto' : 'prodotti'}`;
+	const matches = (card, filters, withPrice = true) => {
+		const terms = card.dataset.collections.split('|');
+		return card.dataset.name.includes(search.value.trim().toLowerCase()) && (!collection || terms.includes(collection)) &&
+			(!filters.brands.length || filters.brands.some(brand => terms.includes(brand))) &&
+			(!withPrice || !filters.min && !filters.max || Number.isFinite(priceOf(card)) && priceOf(card) >= (filters.min === '' ? 0 : Number(filters.min)) && priceOf(card) <= (filters.max === '' ? Infinity : Number(filters.max)));
 	};
-
+	const renderChips = () => {
+		chips.replaceChildren();
+		const add = (label, remove) => {
+			const button = shop.querySelector('[data-filter-chip]').content.firstElementChild.cloneNode(true);
+			button.querySelector('span').textContent = label;
+			button.setAttribute('aria-label', `Rimuovi filtro: ${label}`);
+			button.addEventListener('click', () => { remove(); writeRoute(); update(); open.focus(); });
+			chips.append(button);
+		};
+		for (const brand of applied.brands) add(brandNames.get(brand), () => { applied.brands = applied.brands.filter(value => value !== brand); });
+		if (applied.min || applied.max) add(applied.min && applied.max ? `${money(applied.min)} – ${money(applied.max)}` : applied.min ? `Da ${money(applied.min)}` : `Fino a ${money(applied.max)}`, () => { applied.min = applied.max = ''; });
+		chips.hidden = !chips.childElementCount;
+		shop.querySelector('[data-filter-label]').textContent = chips.hidden ? 'Filtri' : `Filtri (${chips.childElementCount})`;
+	};
 	const update = () => {
-		const query = search.value.trim().toLowerCase();
-		const min = minimum.value ? Number(minimum.value) : 0;
-		const max = maximum.value ? Number(maximum.value) : Infinity;
+		let total = 0;
 		for (const card of cards) {
-			const matches = card.dataset.name.includes(query) && (!collection || card.dataset.collections.split('|').includes(collection)) && (!minimum.value && !maximum.value || priceOf(card) >= min && priceOf(card) <= max);
-			card.dataset.filterMatch = String(matches);
-			card.hidden = !matches;
+			const visible = matches(card, applied);
+			card.dataset.filterMatch = String(visible);
+			card.hidden = !visible;
+			if (visible) total++;
 		}
-		if (count) count.textContent = `${cards.filter(card => card.dataset.filterMatch === 'true').length} prodotti`;
+		count.textContent = quantity(total);
+		shop.querySelector('[data-filter-empty]').hidden = total !== 0;
 		const direction = sort.value;
-		const ordered = [...cards].sort((a, b) => direction === 'az' ? a.dataset.name.localeCompare(b.dataset.name) : direction === 'za' ? b.dataset.name.localeCompare(a.dataset.name) : direction === 'low' || direction === 'high' ? (!Number.isFinite(priceOf(a)) ? 1 : !Number.isFinite(priceOf(b)) ? -1 : direction === 'low' ? priceOf(a) - priceOf(b) : priceOf(b) - priceOf(a)) : cards.indexOf(a) - cards.indexOf(b));
-		grid.append(...ordered);
+		grid.append(...[...cards].sort((a, b) => direction === 'az' ? a.dataset.name.localeCompare(b.dataset.name, 'it') : direction === 'za' ? b.dataset.name.localeCompare(a.dataset.name, 'it') : direction === 'low' || direction === 'high' ? (!Number.isFinite(priceOf(a)) ? !Number.isFinite(priceOf(b)) ? 0 : 1 : !Number.isFinite(priceOf(b)) ? -1 : direction === 'low' ? priceOf(a) - priceOf(b) : priceOf(b) - priceOf(a)) : cards.indexOf(a) - cards.indexOf(b)));
+		renderChips();
+		syncSelection();
 		document.dispatchEvent(new Event('ugolini:catalogue-updated'));
 	};
-
+	const draft = () => ({ brands: brandInputs.filter(input => input.checked).map(input => input.value), min: minimum.value, max: maximum.value });
+	const updateDraft = () => {
+		maximum.setCustomValidity('');
+		const reversed = minimum.value !== '' && maximum.value !== '' && Number(minimum.value) > Number(maximum.value);
+		if (reversed) maximum.setCustomValidity('Il massimo deve essere uguale o superiore al minimo.');
+		const valid = minimum.validity.valid && maximum.validity.valid;
+		error.textContent = reversed ? 'Il massimo deve essere uguale o superiore al minimo.' : 'Inserisci un prezzo valido, non negativo, con al massimo due decimali.';
+		error.hidden = valid;
+		minimum.setAttribute('aria-invalid', String(!minimum.validity.valid));
+		maximum.setAttribute('aria-invalid', String(!maximum.validity.valid));
+		apply.disabled = !valid;
+		const filters = draft();
+		apply.textContent = valid ? `Mostra ${quantity(cards.filter(card => matches(card, filters)).length)}` : 'Controlla i prezzi';
+		const prices = cards.filter(card => matches(card, filters, false)).map(priceOf).filter(Number.isFinite);
+		const range = shop.querySelector('[data-price-range]');
+		range.textContent = prices.length ? `Prezzi di partenza: da ${money(Math.min(...prices))} a ${money(Math.max(...prices))} nella selezione attuale.` : 'Nessun prezzo disponibile nella selezione attuale.';
+		minimum.placeholder = prices.length ? String(Math.min(...prices)) : '';
+		maximum.placeholder = prices.length ? String(Math.max(...prices)) : '';
+	};
+	const fillDraft = () => {
+		for (const input of brandInputs) input.checked = applied.brands.includes(input.value);
+		minimum.value = applied.min;
+		maximum.value = applied.max;
+		updateDraft();
+	};
+	const selectedSlug = () => collection || (applied.brands.length === 1 ? applied.brands[0] : '');
+	const syncSelection = () => {
+		const slug = selectedSlug();
+		for (const link of categories) {
+			const active = link.dataset.shopCollection === slug;
+			link.classList.toggle('is-active', active);
+			if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+		}
+		// The existing brand-hero integration reads the active collection control.
+		for (const input of brandInputs) input.classList.toggle('is-active', input.value === slug);
+		syncHero(slug);
+		const panels = [...document.querySelectorAll('[data-collection-editorial]')];
+		for (const panel of panels) panel.hidden = panel.dataset.collectionEditorial !== slug;
+		const panel = panels.find(item => item.dataset.collectionEditorial === slug);
+		const hero = document.querySelector('.ugolini-page-hero');
+		if (panel && hero) {
+			const title = hero.querySelector('h1');
+			const description = hero.querySelector('.wp-block-term-description p, .ugolini-page-hero-content > p:not(.ugolini-eyebrow)');
+			if (title) title.textContent = brandNames.get(slug) || categories.find(link => link.dataset.shopCollection === slug)?.textContent.trim();
+			if (description) description.textContent = panel.querySelector('.ugolini-collection-editorial__intro > p')?.textContent || '';
+		}
+	};
+	const routeCollection = () => location.pathname === '/ugolini-gourmet/' ? 'ugolini-gourmet' : location.pathname.match(/\/collections\/([^/]+)/)?.[1] || '';
+	const readRoute = () => {
+		const slug = routeCollection();
+		const params = new URLSearchParams(location.search);
+		const price = key => { const value = params.get(key); return value?.trim() && Number.isFinite(Number(value)) && Number(value) >= 0 ? String(Number(value)) : ''; };
+		collection = categories.some(link => link.dataset.shopCollection === slug) ? slug : '';
+		applied = { brands: brandNames.has(slug) ? [slug] : [...new Set((params.get('brand') || '').split(',').filter(brand => brandNames.has(brand)))], min: price('min'), max: price('max') };
+		if (applied.min && applied.max && Number(applied.min) > Number(applied.max)) applied.min = applied.max = '';
+		update();
+	};
+	const writeRoute = () => {
+		const url = new URL(location.href);
+		const slug = selectedSlug();
+		url.pathname = slug === 'ugolini-gourmet' ? '/ugolini-gourmet/' : slug ? `/collections/${encodeURIComponent(slug)}/` : '/products/';
+		url.hash = '';
+		for (const [key, value] of Object.entries({ brand: collection || applied.brands.length > 1 ? applied.brands.join(',') : '', min: applied.min, max: applied.max })) {
+			if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
+		}
+		history.pushState(null, '', url.href);
+	};
 	const heroImages = {
 		'ugolini-gourmet': ['/wp-content/plugins/ugolini-homepage/assets/ugolini-gourmet.jpg', 'Pasta al sugo Ugolini Group'],
 		'': ['all.jpg', 'Selezione delle specialità Ugolini Group'],
@@ -119,52 +151,43 @@ if (shop) {
 		cover.removeAttribute('srcset');
 	};
 
-	const selectCollection = slug => {
-		const button = shop.querySelector(`[data-shop-collection="${CSS.escape(slug)}"]`) || shop.querySelector('[data-shop-collection=""]');
-		collection = button.dataset.shopCollection;
-		syncHero(collection);
-		for (const item of shop.querySelectorAll('[data-shop-collection]')) item.classList.toggle('is-active', item === button || (!item.dataset.shopCollection && item.closest('.preview-shop-tab-row') !== button.closest('.preview-shop-tab-row')));
-		update();
-		const panels = [...document.querySelectorAll('[data-collection-editorial]')];
-		for (const panel of panels) panel.hidden = panel.dataset.collectionEditorial !== collection;
-		const panel = panels.find(item => item.dataset.collectionEditorial === collection);
-		const hero = document.querySelector('.ugolini-page-hero');
-		if (panel && hero) {
-			const title = hero.querySelector('h1');
-			const description = hero.querySelector('.wp-block-term-description p, .ugolini-page-hero-content > p:not(.ugolini-eyebrow)');
-			if (title) title.textContent = button.textContent.trim();
-			if (description) description.textContent = panel.querySelector('.ugolini-collection-editorial__intro > p')?.textContent || '';
-		}
-	};
-	const isPreview = location.pathname.endsWith('/shop.html');
-	const routeCollection = () => decodeURIComponent(isPreview ? location.hash.slice(1) : (location.pathname === '/ugolini-gourmet/' ? 'ugolini-gourmet' : location.pathname.match(/\/collections\/([^/]+)/)?.[1] || ''));
-	const legacyHash = decodeURIComponent(location.hash.slice(1));
-	if (!isPreview && legacyHash && shop.querySelector(`[data-shop-collection="${CSS.escape(legacyHash)}"]`)) {
-		location.replace(legacyHash === 'ugolini-gourmet' ? '/ugolini-gourmet/' : `/collections/${encodeURIComponent(legacyHash)}/`);
-	}
-
 	shop.querySelector('.preview-shop-tabs').addEventListener('click', event => {
-		const button = event.target.closest('[data-shop-collection]');
-		if (!button || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (button.tagName === 'A' && button.target === '_blank')) return;
+		const link = event.target.closest('[data-shop-collection]');
+		if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
 		event.preventDefault();
-		const slug = button.dataset.shopCollection;
-		history.pushState(null, '', isPreview ? (slug ? `#${encodeURIComponent(slug)}` : 'shop.html') : (slug === 'ugolini-gourmet' ? '/ugolini-gourmet/' : slug ? `/collections/${encodeURIComponent(slug)}/` : '/products/'));
-		selectCollection(slug);
+		collection = link.dataset.shopCollection;
+		writeRoute();
+		update();
 	});
-	addEventListener('popstate', () => selectCollection(routeCollection()));
+	addEventListener('popstate', () => { if (dialog.open) dialog.close(); readRoute(); });
 	search.addEventListener('input', update);
 	sort.addEventListener('change', update);
-	minimum.addEventListener('input', update);
-	maximum.addEventListener('input', update);
-	shop.querySelector('[data-filter-open]').addEventListener('click', () => dialog.showModal());
-	shop.querySelector('[data-filter-clear]').addEventListener('click', () => {
-		search.value = minimum.value = maximum.value = '';
-		sort.value = 'featured';
-		history.replaceState(null, '', location.pathname + location.search);
-		selectCollection('');
+	open.addEventListener('click', () => { fillDraft(); dialog.showModal(); });
+	dialog.querySelector('.preview-filter-close').addEventListener('click', () => dialog.close());
+	dialog.addEventListener('close', () => open.focus());
+	form.addEventListener('input', updateDraft);
+	form.addEventListener('submit', event => {
+		event.preventDefault();
+		updateDraft();
+		if (!form.reportValidity()) return;
+		applied = draft();
+		writeRoute();
+		update();
+		dialog.close();
 	});
-	selectCollection(routeCollection());
-	if (!shop.hasAttribute('data-catalogue-complete')) loadCatalog().catch(error => console.warn('Catalogo completo non caricato:', error));
+	shop.querySelector('[data-filter-clear]').addEventListener('click', () => {
+		for (const input of brandInputs) input.checked = false;
+		minimum.value = maximum.value = '';
+		updateDraft();
+	});
+	shop.querySelector('[data-results-reset]').addEventListener('click', () => {
+		search.value = '';
+		applied = { brands: [], min: '', max: '' };
+		writeRoute();
+		update();
+		open.focus();
+	});
+	readRoute();
 }
 
 for (const deal of document.querySelectorAll('[data-deal-rail]')) {

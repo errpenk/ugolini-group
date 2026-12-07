@@ -11,6 +11,31 @@ body #gt_float_wrapper .gt_options { width: max-content; min-width: 100%; max-wi
 body #gt_float_wrapper .gt_options a { display: flex !important; align-items: center; gap: 0.6rem; white-space: nowrap; }
 body #gt_float_wrapper .gt_options a img { flex: 0 0 auto; margin-right: 0; }
 body.ugolini-mobile-menu-open :is(.ugolini-chat, #gt_float_wrapper, #min-widget, #max-widget, #branding-widget) { display: none !important; }
+body:has(.preview-filter-dialog[open]) { overflow: hidden; }
+body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #min-widget, #max-widget, #branding-widget) { display: none !important; }
+.preview-filter-dialog { max-width: 100%; overflow: hidden; }
+.preview-filter-dialog form { height: 100%; min-height: 0; gap: 0; padding: 0; }
+.ugolini-filter-header { flex: 0 0 auto; padding: 1.5rem 4.5rem 1rem 1.5rem; border-bottom: 1px solid var(--wp--preset--color--border); }
+.ugolini-filter-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-inline: 1.5rem; }
+.preview-filter-dialog fieldset { margin: 0; }
+.preview-filter-dialog .ugolini-filter-brands { gap: .5rem; }
+.preview-filter-dialog legend { padding-top: 1.5rem; }
+.ugolini-filter-brands label { display: flex; align-items: center; gap: .75rem; min-height: 44px; cursor: pointer; }
+.ugolini-filter-brands input { width: 20px; height: 20px; margin: 0; accent-color: var(--wp--preset--color--brand); }
+.ugolini-filter-range { margin: 0; color: var(--wp--preset--color--secondary-text); font-size: .9rem; }
+.ugolini-filter-error { margin: 0; color: var(--wp--preset--color--brand); font-size: .9rem; }
+.ugolini-filter-footer { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; padding: 1rem 1.5rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--wp--preset--color--border); background: var(--wp--preset--color--background); }
+.preview-filter-dialog .ugolini-filter-footer button { min-height: 50px; margin: 0; padding: .75rem; font-family: var(--wp--preset--font-family--interface); font-size: .9rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.ugolini-filter-chips { display: flex; flex-wrap: wrap; gap: .65rem; }
+.ugolini-filter-chips button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--wp--preset--color--border); background: transparent; color: inherit; font: 600 .9rem/1.2 var(--wp--preset--font-family--interface); cursor: pointer; }
+.ugolini-filter-chips .lucide { width: 16px; height: 16px; }
+.ugolini-filter-chips button:is(:hover, :focus-visible) { border-color: var(--wp--preset--color--text); }
+.ugolini-filter-empty { padding: 3rem 1rem; text-align: center; }
+.ugolini-filter-empty p { margin: 0 0 1.5rem; }
+.ugolini-filter-chips[hidden], .ugolini-filter-empty[hidden], .ugolini-filter-error[hidden] { display: none; }
+@media (max-width: 767px) {
+	.preview-filter-dialog { width: 100%; height: min(85dvh, 760px); margin: auto 0 0; border-radius: 18px 18px 0 0; }
+}
 /* Touch browsers need a section-sized background rather than a fixed viewport layer. */
 @media (hover: none), (max-width: 767px) {
 	:is(.ugolini-quality-reviews, .ugolini-about-stats, .ugolini-contact-commercial-showcase) { background-attachment: scroll; background-size: cover; }
