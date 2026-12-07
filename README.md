@@ -16,6 +16,8 @@ Tools → Ugolini WordPress Content verifies preserved records without reimporti
 The three independent products (page IDs 651, 653 and 655) keep their existing content,
 URLs and purchase destinations. Their page output now ends with the shared
 WordPress testimonials (pattern 944) and CaviarEat closing panel (pattern 2947).
+The closing panel reuses each page's WordPress product gallery and the shared carousel;
+single-image products display one static image.
 
 CSS keeps stable resource keys that resolve through WordPress attachment IDs.
 It does not require the removed theme media files. Fonts and UI SVG markup remain
@@ -26,6 +28,7 @@ Validation:
 - `php -l functions.php`
 - `php -l inc/wordpress-content.php`
 - `node --check assets/js/theme.js`
+- `node tests/product-story.mjs`
 - `node scripts/check-catalogue.mjs` (read-only checks against production)
 
 The obsolete source-snapshot regression suite depended on the removed import datasets

@@ -809,9 +809,9 @@ for (const menu of document.querySelectorAll('.ugolini-primary-navigation .wp-bl
 		for (const [index, image] of [...gallery.querySelectorAll('img')].entries()) image.classList.add('ugolini-carousel__slide', ...(index ? [] : ['is-active']));
 	}
 	const productStory = document.querySelector('[data-product-gallery-story]');
-	const productGallery = document.querySelector('.ugolini-product-gallery .sc-image-slider > .swiper > .swiper-wrapper');
+	const productGallery = document.querySelector('.ugolini-product-gallery .sc-image-slider > .swiper > .swiper-wrapper, .ugolini-independent-gallery');
 	if (productStory && productGallery) {
-		const sources = [...productGallery.querySelectorAll(':scope > .swiper-slide img[src]')]
+		const sources = [...productGallery.querySelectorAll(':scope > .swiper-slide img[src], [data-gallery-index] img[src], [data-gallery-main]')]
 			.map(image => image.currentSrc || image.src)
 			.filter((source, index, all) => source && all.indexOf(source) === index);
 		if (sources.length) productStory.replaceChildren(...sources.map((source, index) => {
