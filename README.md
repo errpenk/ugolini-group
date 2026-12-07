@@ -29,6 +29,7 @@ Validation:
 - `php -l inc/wordpress-content.php`
 - `node --check assets/js/theme.js`
 - `node tests/product-story.mjs`
+- `node tests/catalogue-filters.mjs`
 - `node scripts/check-catalogue.mjs` (read-only checks against production)
 
 The obsolete source-snapshot regression suite depended on the removed import datasets

@@ -105,7 +105,7 @@ if (shop) {
 			if (description) description.textContent = panel.querySelector('.ugolini-collection-editorial__intro > p')?.textContent || '';
 		}
 	};
-	const routeCollection = () => location.pathname === '/ugolini-gourmet/' ? 'ugolini-gourmet' : location.pathname.match(/\/collections\/([^/]+)/)?.[1] || '';
+	const routeCollection = () => location.pathname === '/ugolini-gourmet/' ? 'ugolini-gourmet' : location.pathname.match(/\/collections\/([^/]+)/)?.[1] || location.hash.slice(1);
 	const readRoute = () => {
 		const slug = routeCollection();
 		const params = new URLSearchParams(location.search);

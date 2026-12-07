@@ -29,7 +29,7 @@ assert(!context.matches(pesto, all), 'Search still combines with filters');
 
 const routing = source.slice(source.indexOf('\tconst selectedSlug ='), source.indexOf('\tconst syncSelection =')) +
 	source.slice(source.indexOf('\tconst routeCollection ='), source.indexOf('\tconst heroImages ='));
-for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/collections/caviareat/?min=80', '/ugolini-gourmet/', '/products/?brand=caviareat,truffleat']) {
+for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/collections/caviareat/?min=80', '/ugolini-gourmet/', '/products/?brand=caviareat,truffleat', '/products/#pesto']) {
 	const route = { location: new URL(path, 'https://example.test'), URL, URLSearchParams,
 		categories: ['', 'pesto', 'sughi'].map(slug => ({ dataset: { shopCollection: slug } })),
 		brandNames: new Map(['caviareat', 'ugolini-gourmet', 'truffleat'].map(slug => [slug, slug])),
