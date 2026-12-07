@@ -69,6 +69,8 @@
 	const positionChat = () => {
 		positionFrame = 0;
 		const picker = document.querySelector('#gt_float_wrapper');
+		const pickerStyle = picker && getComputedStyle(picker);
+		if (pickerStyle?.display === 'none') return;
 		if (picker && picker !== observedPicker) {
 			pickerSize.disconnect();
 			pickerChanges.disconnect();
@@ -79,11 +81,11 @@
 		const selected = picker?.querySelector('.gt-selected');
 		const options = picker?.querySelector('.gt_options');
 		const menu = options && getComputedStyle(options).display !== 'none' ? options.getBoundingClientRect() : null;
-		const pickerTop = Math.min(
-			selected ? selected.getBoundingClientRect().top : picker ? picker.getBoundingClientRect().top : innerHeight - 72,
-			menu ? menu.top : Infinity
-		);
-		const controlsBottom = Math.max(12, innerHeight - pickerTop + 12);
+		const bounds = picker?.getBoundingClientRect();
+		// Local distances stay stable when a mobile keyboard pans the visual viewport.
+		const pickerHeight = bounds ? bounds.bottom - Math.min(selected?.getBoundingClientRect().top ?? bounds.top, menu?.top ?? Infinity) : 72;
+		const controlsBottom = Math.max(12, (parseFloat(pickerStyle?.bottom) || 0) + pickerHeight + 12);
+		const pickerTop = innerHeight - controlsBottom + 12;
 		if (picker) root.style.setProperty('--ugolini-chat-bottom', `${controlsBottom.toFixed(2)}px`);
 		placeFrame(document.querySelector('#min-widget > iframe'), controlsBottom);
 		placeFrame(document.querySelector('#branding-widget > iframe'), controlsBottom);

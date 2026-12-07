@@ -1393,7 +1393,7 @@ add_action( 'wp_enqueue_scripts', function () {
 
 /** Use the current theme scripts, including when an older plugin supplies a catalogue URL. */
 add_filter( 'script_loader_src', function ( $src, $handle ) {
-	$file = array( 'ugolini-group-interactions' => 'theme.js', 'ugolini-group-catalogue-parity' => 'catalogue-parity.js' )[ $handle ] ?? '';
+	$file = array( 'ugolini-group-interactions' => 'theme.js', 'ugolini-group-catalogue-parity' => 'catalogue-parity.js', 'ugolini-group-chat' => 'tawk-chat.js' )[ $handle ] ?? '';
 	if ( ! $file ) return $src;
 	return add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/' . $file ) ), get_theme_file_uri( 'assets/js/' . $file ) );
 }, 1000, 2 );
