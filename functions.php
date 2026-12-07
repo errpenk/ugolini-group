@@ -824,7 +824,7 @@ function ugolini_group_caviareat_editorial_after_details( $html, $block ) {
 	}
 	if ( 'core/html' === ( $block['blockName'] ?? '' ) && str_contains( $html, '/assets/images/ugolini-family.png' ) ) return str_replace( '/wp-content/themes/ugolini-group/assets/images/ugolini-family.png', 'https://ugolinigroup.com/wp-content/uploads/2026/10/ugolini-family.png', $html );
 	if ( is_page( 'chi-siamo' ) && 'core/html' === ( $block['blockName'] ?? '' ) && str_contains( $html, 'class="ugolini-timeline"' ) ) {
-		return do_blocks( ugolini_wp_fragment( 'pattern-brand-timeline-about' ) );
+		return ugolini_wp_fragment( 'pattern-brand-timeline-about' );
 	}
 	if ( is_page( 'shop' ) && 'core/group' === ( $block['blockName'] ?? '' ) ) {
 		$class = $block['attrs']['className'] ?? '';
