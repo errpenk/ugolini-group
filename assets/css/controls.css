@@ -10,6 +10,7 @@ body #gt_float_wrapper .gt_options { transform: none !important; opacity: 1 !imp
 body #gt_float_wrapper .gt_options { width: max-content; min-width: 100%; max-width: calc(100vw - 2rem); }
 body #gt_float_wrapper .gt_options a { display: flex !important; align-items: center; gap: 0.6rem; white-space: nowrap; }
 body #gt_float_wrapper .gt_options a img { flex: 0 0 auto; margin-right: 0; }
+body.ugolini-mobile-menu-open :is(.ugolini-chat, #gt_float_wrapper, #min-widget, #max-widget, #branding-widget) { display: none !important; }
 /* Touch browsers need a section-sized background rather than a fixed viewport layer. */
 @media (hover: none), (max-width: 767px) {
 	:is(.ugolini-quality-reviews, .ugolini-about-stats, .ugolini-contact-commercial-showcase) { background-attachment: scroll; background-size: cover; }
