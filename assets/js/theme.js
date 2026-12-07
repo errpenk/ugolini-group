@@ -806,7 +806,7 @@ for (const menu of document.querySelectorAll('.ugolini-primary-navigation .wp-bl
 
 	for (const gallery of document.querySelectorAll('.ugolini-home-story__gallery')) {
 		gallery.classList.add('ugolini-carousel');
-		for (const [index, image] of [...gallery.querySelectorAll('img')].entries()) image.classList.add('ugolini-carousel__slide', ...(index ? [] : ['is-active']));
+		for (const [index, figure] of [...gallery.querySelectorAll(':scope > figure')].entries()) figure.classList.add('ugolini-carousel__slide', ...(index ? [] : ['is-active']));
 	}
 	const productStory = document.querySelector('[data-product-gallery-story]');
 	const productGallery = document.querySelector('.ugolini-product-gallery .sc-image-slider > .swiper > .swiper-wrapper, .ugolini-independent-gallery');
@@ -846,13 +846,14 @@ for (const menu of document.querySelectorAll('.ugolini-primary-navigation .wp-bl
 			index = (index + slides.length) % slides.length;
 			const next = slides[index];
 			if (pending || index === active && !next.dataset.src) return;
-			if (next.dataset.src) {
-				pending = true;
-				next.src = next.dataset.src;
-				delete next.dataset.src;
-				try { await next.decode(); } catch (_) {}
-				pending = false;
+			const image = next.matches('img') ? next : next.querySelector('img');
+			pending = true;
+			if (image?.dataset.src) {
+				image.src = image.dataset.src;
+				delete image.dataset.src;
 			}
+			try { if (image) await image.decode(); } catch (_) { return; }
+			finally { pending = false; }
 			active = index;
 			slides.forEach((slide, item) => slide.classList.toggle('is-active', item === active));
 			buttons.forEach((button, item) => button.classList.toggle('is-active', item === active));
