@@ -410,19 +410,19 @@ for (const gallery of document.querySelectorAll('.ugolini-product-gallery .sc-im
 
 (() => {
 	const page = document.querySelector('.ugolini-product-page');
-	const title = page?.querySelector('.ugolini-product-summary h1');
-	const amazonSource = page?.querySelector('.ugolini-product-summary .ugolini-amazon-buy');
-	const source = amazonSource || page?.querySelector('.ugolini-product-summary .wp-block-surecart-product-buy-button button');
+	const title = page?.querySelector('.ugolini-product-summary h1, .preview-product-summary h1');
+	const externalSource = page?.querySelector('.ugolini-product-summary .ugolini-amazon-buy, .preview-product-summary .ugolini-native-buy');
+	const source = externalSource || page?.querySelector('.ugolini-product-summary .wp-block-surecart-product-buy-button button');
 	if (!title || !source) return;
 	const price = page.querySelector('.ugolini-product-price [data-wp-text="state.selectedDisplayAmount"]');
-	const gallery = page.querySelector('.ugolini-product-gallery');
+	const gallery = page.querySelector('.ugolini-product-gallery, .ugolini-independent-gallery');
 	const bar = document.createElement('aside');
 	bar.className = 'ugolini-sticky-product';
 	bar.setAttribute('aria-label', 'Acquisto rapido');
-	bar.innerHTML = `<div class="ugolini-sticky-product__inner"><img class="ugolini-sticky-product__image" alt=""><div class="ugolini-sticky-product__details"><strong class="ugolini-sticky-product__title"></strong><span class="ugolini-sticky-product__price"></span></div>${amazonSource ? '<a class="ugolini-sticky-product__button" rel="noopener noreferrer"></a>' : '<button class="ugolini-sticky-product__button" type="button"></button>'}</div>`;
+	bar.innerHTML = `<div class="ugolini-sticky-product__inner"><img class="ugolini-sticky-product__image" alt=""><div class="ugolini-sticky-product__details"><strong class="ugolini-sticky-product__title"></strong><span class="ugolini-sticky-product__price"></span></div>${externalSource ? '<a class="ugolini-sticky-product__button" rel="noopener noreferrer"></a>' : '<button class="ugolini-sticky-product__button" type="button"></button>'}</div>`;
 	const thumbnail = bar.querySelector('img');
 	const updateThumbnail = () => {
-		const firstImage = gallery?.querySelector('.sc-image-slider__thumbs .swiper-slide:first-child img') || gallery?.querySelector('.swiper-slide:first-child img') || gallery?.querySelector('img');
+		const firstImage = gallery?.querySelector('.sc-image-slider__thumbs .swiper-slide:first-child img, .preview-gallery-thumbnails [data-gallery-index="0"] img') || gallery?.querySelector('.swiper-slide:first-child img') || gallery?.querySelector('img');
 		if (!firstImage) return;
 		const src = firstImage.currentSrc || firstImage.src;
 		if (thumbnail.src !== src) thumbnail.src = src;
@@ -436,10 +436,10 @@ for (const gallery of document.querySelectorAll('.ugolini-product-gallery .sc-im
 		bar.querySelector('.ugolini-sticky-product__title').textContent = title.textContent.trim();
 		bar.querySelector('.ugolini-sticky-product__price').textContent = price?.textContent.trim() || '';
 		button.textContent = source.querySelector('.sc-button__link-text')?.textContent.trim() || source.textContent.trim();
-		if (amazonSource) button.href = amazonSource.href;
+		if (externalSource) { button.href = externalSource.href; button.target = externalSource.target; }
 		else button.disabled = source.disabled || source.classList.contains('sc-button__link--busy');
 	};
-	if (!amazonSource) button.addEventListener('click', () => source.click());
+	if (!externalSource) button.addEventListener('click', () => source.click());
 	new MutationObserver(sync).observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
 	if (price) new MutationObserver(sync).observe(price, { childList: true, characterData: true, subtree: true });
 	new MutationObserver(sync).observe(title, { childList: true, characterData: true, subtree: true });
