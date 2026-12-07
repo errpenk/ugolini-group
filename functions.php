@@ -83,305 +83,13 @@ function ugolini_group_setup() {
 add_action( 'after_setup_theme', 'ugolini_group_setup' );
 
 /**
- * Return the block markup for a bundled page pattern.
+ * Return the block markup stored in WordPress.
  *
  * @param string $file Pattern filename without the extension.
  * @return string
  */
 function ugolini_group_page_pattern_content( $file ) {
-	if ( ugolini_wp_content_ready() ) return ugolini_wp_fragment( 'pattern-' . $file );
-	$path = get_theme_file_path( 'patterns/' . $file . '.php' );
-	if ( ! is_readable( $path ) ) {
-		return '';
-	}
-
-	ob_start();
-	include $path;
-	return trim( (string) ob_get_clean() );
-}
-
-/**
- * Synchronize the static preview's production pages in WordPress once.
- * WordPress revisions retain the replaced page bodies for recovery.
- */
-function ugolini_group_seed_preview_pages() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_pages_662_seeded' ) ) {
-		return;
-	}
-
-	$pages = array(
-		'chi-siamo' => array( 'Chi siamo', 'page-about', true ),
-		'b2b'        => array( 'B2B / Wholesale', 'page-b2b', true ),
-		'blog'       => array( 'Blog', 'page-blog', true ),
-		'faq'        => array( 'FAQ', 'page-faq', true ),
-		'contatti'   => array( 'Contatti', 'page-contact', true ),
-		'catalogo'   => array( 'Catalogo', 'page-catalogue', true ),
-		'supporto'   => array( 'Supporto e informazioni legali', 'page-legal', true ),
-		'editoriale' => array( 'Pagina editoriale', 'page-editorial', true ),
-		'events'     => array( 'Eventi', 'page-events', true ),
-		'shop'       => array( 'Shop', 'page-shop', true ),
-	);
-	$created  = false;
-	$complete = true;
-	$page_ids = array();
-
-	foreach ( $pages as $slug => $page ) {
-		$existing = get_page_by_path( $slug, OBJECT, 'page' );
-		if ( $existing ) {
-			$page_ids[ $slug ] = (int) $existing->ID;
-			$replace_content   = ! empty( $page[2] );
-			if ( 'publish' !== $existing->post_status || $replace_content ) {
-				$content = $replace_content ? ugolini_group_page_pattern_content( $page[1] ) : $existing->post_content;
-				if ( $replace_content && '' === $content ) {
-					$complete = false;
-					continue;
-				}
-				$result = wp_update_post(
-					array(
-						'ID'          => $existing->ID,
-						'post_title'  => $page[0],
-						'post_status' => 'publish',
-						'post_content' => $content,
-					),
-					true
-				);
-				if ( is_wp_error( $result ) ) {
-					$complete = false;
-				} else {
-					$created = true;
-				}
-			}
-			continue;
-		}
-
-		$content = ugolini_group_page_pattern_content( $page[1] );
-		if ( '' === $content ) {
-			$complete = false;
-			continue;
-		}
-
-		$result = wp_insert_post(
-			array(
-				'post_type'    => 'page',
-				'post_status'  => 'publish',
-				'post_title'   => $page[0],
-				'post_name'    => $slug,
-				'post_content' => $content,
-			),
-			true
-		);
-		if ( is_wp_error( $result ) ) {
-			$complete = false;
-		} else {
-			$page_ids[ $slug ] = (int) $result;
-			$created = true;
-		}
-	}
-
-	$front_id      = (int) get_option( 'page_on_front' );
-	$front_content = ugolini_group_page_pattern_content( 'homepage' );
-	if ( ! $front_id && '' !== $front_content ) {
-		$home = get_page_by_path( 'home', OBJECT, 'page' );
-		if ( $home ) {
-			$front_id = (int) $home->ID;
-		} else {
-			$result = wp_insert_post(
-				array(
-					'post_type'    => 'page',
-					'post_status'  => 'publish',
-					'post_title'   => 'Home',
-					'post_name'    => 'home',
-					'post_content' => $front_content,
-				),
-				true
-			);
-			if ( is_wp_error( $result ) ) {
-				$complete = false;
-			} else {
-				$front_id = (int) $result;
-				$created  = true;
-			}
-		}
-		if ( $front_id ) {
-			update_option( 'show_on_front', 'page' );
-			update_option( 'page_on_front', $front_id );
-		}
-	}
-	if ( $front_id && '' !== $front_content ) {
-		$result = wp_update_post(
-			array(
-				'ID'           => $front_id,
-				'post_status'  => 'publish',
-				'post_content' => $front_content,
-			),
-			true
-		);
-		if ( is_wp_error( $result ) ) {
-			$complete = false;
-		}
-	}
-	if ( isset( $page_ids['blog'] ) && (int) get_option( 'page_for_posts' ) === $page_ids['blog'] ) {
-		update_option( 'page_for_posts', 0 );
-	}
-
-	if ( $created ) {
-		flush_rewrite_rules( false );
-	}
-	if ( $complete ) {
-		update_option( 'ugolini_group_pages_662_seeded', 1, false );
-	}
-}
-
-/** Create or refresh the gallery page without touching other pages. */
-function ugolini_group_seed_gallery_page() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_gallery_page_v18_seeded' ) ) return;
-	$content = ugolini_group_page_pattern_content( 'page-gallery' );
-	if ( ! $content ) return;
-	$page = get_page_by_path( 'galleria', OBJECT, 'page' );
-	if ( $page ) {
-		if ( ! str_contains( $page->post_content, 'data-company-gallery' ) ) return;
-		$result = wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ), true );
-	} else {
-		$result = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Galleria aziendale', 'post_name' => 'galleria', 'post_content' => $content ), true );
-	}
-	if ( ! is_wp_error( $result ) ) update_option( 'ugolini_group_gallery_page_v18_seeded', 1, false );
-}
-
-
-/** Refresh only Chi siamo for the v6.64 family-image update. */
-function ugolini_group_refresh_about_664() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_about_664_refreshed' ) ) {
-		return;
-	}
-	$page    = get_page_by_path( 'chi-siamo', OBJECT, 'page' );
-	$content = ugolini_group_page_pattern_content( 'page-about' );
-	if ( $page && $content ) {
-		$result = wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ), true );
-		if ( ! is_wp_error( $result ) ) {
-			update_option( 'ugolini_group_about_664_refreshed', 1, false );
-		}
-	}
-}
-
-/** Refresh Home once for the v6.65.55 image update. */
-function ugolini_group_refresh_home_6655() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_home_6655_refreshed' ) ) {
-		return;
-	}
-	$page_id = (int) get_option( 'page_on_front' );
-	$content = ugolini_group_page_pattern_content( 'homepage' );
-	if ( $page_id && $content ) {
-		$result = wp_update_post( array( 'ID' => $page_id, 'post_content' => $content ), true );
-		if ( ! is_wp_error( $result ) ) {
-			update_option( 'ugolini_group_home_6655_refreshed', 1, false );
-		}
-	}
-}
-
-/** Publish the current support and policy content while retaining WordPress revisions. */
-function ugolini_group_refresh_support_66573() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_support_66573_refreshed' ) ) {
-		return;
-	}
-	$pages = array(
-		'supporto'             => array( 'Supporto e informazioni legali', 'page-legal' ),
-		'privacy-policy'       => array( 'Privacy policy', 'page-privacy' ),
-		'cookie-policy'        => array( 'Cookie policy', 'page-cookie' ),
-		'termini-e-condizioni' => array( 'Termini e condizioni', 'page-terms' ),
-	);
-	foreach ( $pages as $slug => $page ) {
-		$content = ugolini_group_page_pattern_content( $page[1] );
-		if ( ! $content ) {
-			return;
-		}
-		$existing = get_page_by_path( $slug, OBJECT, 'page' );
-		$fields = array( 'post_title' => $page[0], 'post_name' => $slug, 'post_status' => 'publish', 'post_content' => $content, 'post_type' => 'page' );
-		if ( $existing ) {
-			$fields['ID'] = $existing->ID;
-			$result = wp_update_post( $fields, true );
-		} else {
-			$result = wp_insert_post( $fields, true );
-		}
-		if ( is_wp_error( $result ) ) {
-			return;
-		}
-	}
-	flush_rewrite_rules( false );
-	update_option( 'ugolini_group_support_66573_refreshed', 1, false );
-}
-
-/** Publish the three editorial closing carousels, retaining page revisions. */
-function ugolini_group_refresh_context_carousels_66574() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_context_carousels_66574_refreshed' ) ) return;
-	foreach ( array( 'blog' => 'page-blog', 'events' => 'page-events', 'b2b' => 'page-b2b' ) as $slug => $pattern ) {
-		$page = get_page_by_path( $slug, OBJECT, 'page' );
-		$content = ugolini_group_page_pattern_content( $pattern );
-		if ( ! $page || ! $content ) return;
-		$result = wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ), true );
-		if ( is_wp_error( $result ) ) return;
-	}
-	update_option( 'ugolini_group_context_carousels_66574_refreshed', 1, false );
-}
-
-/** Refresh the published B2B copy once, retaining the previous WordPress revision. */
-function ugolini_group_refresh_b2b_66586() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_b2b_66586_refreshed' ) ) return;
-	$page = get_page_by_path( 'b2b', OBJECT, 'page' );
-	$content = ugolini_group_page_pattern_content( 'page-b2b' );
-	if ( ! $page || ! $content ) return;
-	$result = wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ), true );
-	if ( ! is_wp_error( $result ) ) update_option( 'ugolini_group_b2b_66586_refreshed', 1, false );
-}
-
-/** Publish the customer and commercial support layout with a recoverable page revision. */
-function ugolini_group_refresh_support_66587() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_support_66587_refreshed' ) ) return;
-	$page = get_page_by_path( 'supporto', OBJECT, 'page' );
-	$content = ugolini_group_page_pattern_content( 'page-legal' );
-	if ( ! $page || ! $content ) return;
-	$result = wp_update_post( array( 'ID' => $page->ID, 'post_title' => 'Supporto', 'post_content' => $content ), true );
-	if ( ! is_wp_error( $result ) ) update_option( 'ugolini_group_support_66587_refreshed', 1, false );
-}
-
-/** Publish the revised first screen, B2B copy and Supporto layout with page revisions. */
-function ugolini_group_refresh_pages_66588() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_pages_66588_refreshed' ) ) return;
-	$pages = array(
-		array( (int) get_option( 'page_on_front' ), 'homepage' ),
-		array( (int) ( get_page_by_path( 'b2b', OBJECT, 'page' )->ID ?? 0 ), 'page-b2b' ),
-		array( (int) ( get_page_by_path( 'supporto', OBJECT, 'page' )->ID ?? 0 ), 'page-legal' ),
-	);
-	foreach ( $pages as $page ) {
-		$content = ugolini_group_page_pattern_content( $page[1] );
-		if ( ! $page[0] || ! $content ) return;
-		$result = wp_update_post( array( 'ID' => $page[0], 'post_content' => $content ), true );
-		if ( is_wp_error( $result ) ) return;
-	}
-	update_option( 'ugolini_group_pages_66588_refreshed', 1, false );
-}
-
-/** Add the closing home carousel to the published contact page once. */
-function ugolini_group_refresh_contact_carousel_66576() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_contact_carousel_66576_refreshed' ) ) return;
-	$page = get_page_by_path( 'contatti', OBJECT, 'page' );
-	if ( ! $page ) return;
-	if ( ! str_contains( $page->post_content, 'ugolini-group/contact-context-cta' ) ) {
-		$content = rtrim( $page->post_content ) . "\n\n" . '<!-- wp:pattern {"slug":"ugolini-group/contact-context-cta"} /-->';
-		$result = wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ), true );
-		if ( is_wp_error( $result ) ) return;
-	}
-	update_option( 'ugolini_group_contact_carousel_66576_refreshed', 1, false );
-}
-
-/** Keep the public Blog label and card excerpts aligned with the theme preview. */
-function ugolini_group_refresh_blog_presentation() {
-	if ( ! get_option( 'ugolini_group_blog_630_refreshed' ) ) {
-		$blog = get_page_by_path( 'blog', OBJECT, 'page' );
-		if ( $blog && 'Blog' !== $blog->post_title ) {
-			wp_update_post( array( 'ID' => $blog->ID, 'post_title' => 'Blog' ) );
-		}
-		update_option( 'ugolini_group_blog_630_refreshed', 1, false );
-	}
+	return ugolini_wp_fragment( 'pattern-' . $file );
 }
 
 /**
@@ -574,265 +282,6 @@ add_filter( 'the_content', function ( $content ) {
 	return str_replace( array( 'href="/shop/"', 'href="/collections/"', 'href="/collections/ugolini-products/"' ), array( 'href="/products/"', 'href="/products/"', 'href="/products/"' ), $content );
 }, 100 );
 
-/**
- * Retire Site Editor copies from older theme versions so filesystem templates
- * remain the single source of truth. Trashed copies remain recoverable.
- */
-function ugolini_group_reset_template_overrides() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_templates_625_reset' ) ) {
-		return;
-	}
-
-	foreach ( array( 'wp_template', 'wp_template_part' ) as $post_type ) {
-		$overrides = get_posts(
-			array(
-				'post_type'      => $post_type,
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'tax_query'      => array(
-					array(
-						'taxonomy' => 'wp_theme',
-						'field'    => 'slug',
-						'terms'    => get_stylesheet(),
-					),
-				),
-			)
-		);
-		foreach ( $overrides as $override_id ) {
-			wp_trash_post( $override_id );
-		}
-	}
-	update_option( 'ugolini_group_templates_625_reset', 1, false );
-}
-
-/**
- * Copy a bundled recipe image into the media library and reuse it thereafter.
- *
- * @param string $filename Bundled image filename.
- * @return int Attachment ID, or zero on failure.
- */
-function ugolini_group_import_recipe_image( $filename ) {
-	$filename = sanitize_file_name( wp_basename( $filename ) );
-	$existing = get_posts(
-		array(
-			'post_type'      => 'attachment',
-			'post_status'    => 'inherit',
-			'posts_per_page' => 1,
-			'fields'         => 'ids',
-			'meta_key'       => '_ugolini_bundled_recipe_image',
-			'meta_value'     => $filename,
-		)
-	);
-	if ( $existing ) {
-		return (int) $existing[0];
-	}
-
-	$source = get_theme_file_path( 'assets/images/blog/' . $filename );
-	if ( ! is_readable( $source ) ) {
-		return 0;
-	}
-
-	$upload = wp_upload_bits( $filename, null, file_get_contents( $source ) );
-	if ( ! empty( $upload['error'] ) ) {
-		return 0;
-	}
-
-	$filetype      = wp_check_filetype( $upload['file'] );
-	$attachment_id = wp_insert_attachment(
-		array(
-			'post_mime_type' => $filetype['type'],
-			'post_title'     => sanitize_text_field( pathinfo( $filename, PATHINFO_FILENAME ) ),
-			'post_status'    => 'inherit',
-		),
-		$upload['file']
-	);
-	if ( is_wp_error( $attachment_id ) ) {
-		return 0;
-	}
-
-	require_once ABSPATH . 'wp-admin/includes/image.php';
-	wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $upload['file'] ) );
-	update_post_meta( $attachment_id, '_ugolini_bundled_recipe_image', $filename );
-	return (int) $attachment_id;
-}
-
-/**
- * Publish the recipe library used by the local preview once per installation.
- */
-function ugolini_group_seed_recipe_posts() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_posts_624_seeded' ) ) {
-		return;
-	}
-
-	$data_file = get_theme_file_path( 'data/blog-posts.json' );
-	$recipes    = is_readable( $data_file ) ? json_decode( file_get_contents( $data_file ), true ) : null;
-	if ( ! is_array( $recipes ) || ! $recipes ) {
-		return;
-	}
-
-	$complete = true;
-	foreach ( $recipes as $recipe ) {
-		if ( empty( $recipe['slug'] ) || empty( $recipe['title'] ) || empty( $recipe['content'] ) ) {
-			$complete = false;
-			continue;
-		}
-
-		$category_id = 0;
-		if ( ! empty( $recipe['category'] ) ) {
-			$term = term_exists( $recipe['category'], 'category' );
-			if ( ! $term ) {
-				$term = wp_insert_term( $recipe['category'], 'category' );
-			}
-			if ( ! is_wp_error( $term ) ) {
-				$category_id = (int) ( is_array( $term ) ? $term['term_id'] : $term );
-			}
-		}
-
-		$content = str_replace(
-			array( 'https://ugolinigourmet.it', 'https://ugolinigourmet.com' ),
-			home_url(),
-			wp_kses_post( $recipe['content'] )
-		);
-		$post = get_page_by_path( sanitize_title( $recipe['slug'] ), OBJECT, 'post' );
-		if ( ! $post ) {
-			$post_id = wp_insert_post(
-				array(
-					'post_type'      => 'post',
-					'post_status'    => 'publish',
-					'post_title'     => sanitize_text_field( $recipe['title'] ),
-					'post_name'      => sanitize_title( $recipe['slug'] ),
-					'post_content'   => $content,
-					'post_excerpt'   => wp_trim_words( wp_strip_all_tags( $content ), 28 ),
-					'post_date'      => ! empty( $recipe['date'] ) ? str_replace( 'T', ' ', substr( $recipe['date'], 0, 19 ) ) : current_time( 'mysql' ),
-					'post_category'  => $category_id ? array( $category_id ) : array(),
-					'comment_status' => 'closed',
-					'ping_status'    => 'closed',
-				),
-				true
-			);
-			if ( is_wp_error( $post_id ) ) {
-				$complete = false;
-				continue;
-			}
-		} else {
-			$post_id = (int) $post->ID;
-			$result  = wp_update_post(
-				array(
-					'ID'             => $post_id,
-					'post_status'    => 'publish',
-					'post_title'     => sanitize_text_field( $recipe['title'] ),
-					'post_content'   => $content,
-					'post_excerpt'   => wp_trim_words( wp_strip_all_tags( $content ), 28 ),
-					'post_date'      => ! empty( $recipe['date'] ) ? str_replace( 'T', ' ', substr( $recipe['date'], 0, 19 ) ) : $post->post_date,
-					'post_category'  => $category_id ? array( $category_id ) : array(),
-					'comment_status' => 'closed',
-					'ping_status'    => 'closed',
-				),
-				true
-			);
-			if ( is_wp_error( $result ) ) {
-				$complete = false;
-			}
-		}
-
-		if ( ! has_post_thumbnail( $post_id ) && ! empty( $recipe['image'] ) ) {
-			$image_id = ugolini_group_import_recipe_image( $recipe['image'] );
-			if ( $image_id ) {
-				set_post_thumbnail( $post_id, $image_id );
-			} else {
-				$complete = false;
-			}
-		}
-	}
-
-	if ( $complete ) {
-		$hello = get_page_by_path( 'hello-world', OBJECT, 'post' );
-		if ( $hello && 'Hello world!' === $hello->post_title && false !== strpos( $hello->post_content, 'Welcome to WordPress' ) ) {
-			wp_update_post( array( 'ID' => $hello->ID, 'post_status' => 'draft' ) );
-		}
-		update_option( 'ugolini_group_posts_624_seeded', 1, false );
-	}
-}
-
-/** Publish the new spaghetti article on installations that already seeded the blog. */
-function ugolini_group_seed_spaghetti_article() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_spaghetti_article_seeded' ) ) return;
-	$data = json_decode( (string) file_get_contents( get_theme_file_path( 'data/blog-posts.json' ) ), true );
-	if ( ! is_array( $data ) ) return;
-	foreach ( $data as $article ) {
-		if ( 'chi-ha-inventato-gli-spaghetti-storia' !== ( $article['slug'] ?? '' ) ) continue;
-		if ( get_page_by_path( $article['slug'], OBJECT, 'post' ) ) {
-			update_option( 'ugolini_group_spaghetti_article_seeded', 1, false );
-			return;
-		}
-		$term = term_exists( $article['category'], 'category' );
-		if ( ! $term ) $term = wp_insert_term( $article['category'], 'category' );
-		if ( is_wp_error( $term ) ) return;
-		$image_id = ugolini_group_import_recipe_image( $article['image'] );
-		if ( ! $image_id ) return;
-		$post_id = wp_insert_post( array(
-			'post_type'      => 'post',
-			'post_status'    => 'publish',
-			'post_name'      => $article['slug'],
-			'post_title'     => sanitize_text_field( $article['title'] ),
-			'post_content'   => wp_kses_post( $article['content'] ),
-			'post_excerpt'   => sanitize_text_field( $article['excerpt'] ),
-			'post_date'      => str_replace( 'T', ' ', $article['date'] ),
-			'post_category'  => array( (int) ( is_array( $term ) ? $term['term_id'] : $term ) ),
-			'comment_status' => 'closed',
-			'ping_status'    => 'closed',
-		), true );
-		if ( is_wp_error( $post_id ) ) return;
-		set_post_thumbnail( $post_id, $image_id );
-		update_option( 'ugolini_group_spaghetti_article_seeded', 1, false );
-		return;
-	}
-}
-
-/** Read the 20-product dataset that powers the local preview. */
-function ugolini_group_bundled_products() {
-	$path   = get_theme_file_path( 'data/products.csv' );
-	$handle = is_readable( $path ) ? fopen( $path, 'r' ) : false;
-	if ( ! $handle ) {
-		return array();
-	}
-
-	$headers = fgetcsv( $handle );
-	if ( $headers ) {
-		$headers[0] = preg_replace( '/^\xEF\xBB\xBF/', '', $headers[0] );
-	}
-	$rows    = array();
-	while ( $headers && ( $values = fgetcsv( $handle ) ) !== false ) {
-		$values = array_pad( $values, count( $headers ), '' );
-		$rows[] = array_combine( $headers, array_slice( $values, 0, count( $headers ) ) );
-	}
-	fclose( $handle );
-	return $rows;
-}
-
-/** Return the first migrated WordPress media URL for each product slug. */
-function ugolini_group_bundled_product_images() {
-	$path   = get_theme_file_path( 'data/media-targets.csv' );
-	$handle = is_readable( $path ) ? fopen( $path, 'r' ) : false;
-	if ( ! $handle ) {
-		return array();
-	}
-
-	$headers = fgetcsv( $handle );
-	$images  = array();
-	while ( $headers && ( $values = fgetcsv( $handle ) ) !== false ) {
-		$values = array_pad( $values, count( $headers ), '' );
-		$row    = array_combine( $headers, array_slice( $values, 0, count( $headers ) ) );
-		$slug   = sanitize_title( $row['product_slug'] ?? '' );
-		if ( $slug && ! isset( $images[ $slug ] ) && ! empty( $row['target_url'] ) ) {
-			$images[ $slug ] = $row['target_url'];
-		}
-	}
-	fclose( $handle );
-	return $images;
-}
-
 /** Render the identical product-card markup used by the generated preview. */
 function ugolini_group_preview_product_grid( $limit = 20 ) {
 	$ids = get_posts( array( 'post_type' => 'sc_product', 'post_status' => 'publish', 'posts_per_page' => absint( $limit ), 'fields' => 'ids', 'orderby' => 'menu_order title', 'order' => 'ASC' ) );
@@ -909,68 +358,6 @@ function ugolini_group_render_product_list_parity( $block_content, $block ) {
 	return false !== strpos( $class, 'ugolini-shop-list' ) ? ugolini_group_preview_shop() : '<div class="alignwide preview-product-list">' . ugolini_group_preview_product_grid( $limit ) . '</div>';
 }
 add_filter( 'render_block_surecart/product-list', 'ugolini_group_render_product_list_parity', 10, 2 );
-
-/** Build the same open product-fact list used by the static preview. */
-function ugolini_group_product_facts_content( $product ) {
-	$fields = array(
-		'full_description'              => 'Descrizione',
-		'ingredients'                   => 'Ingredienti',
-		'allergens'                     => 'Allergeni',
-		'nutritional_information'       => 'Informazioni nutrizionali',
-		'shelf_life'                    => 'Shelf life',
-		'storage_instructions'          => 'Conservazione',
-		'usage_instructions'            => 'Modalità di utilizzo',
-		'primary_packaging'             => 'Imballo primario',
-		'weight_format'                 => 'Formato',
-		'certifications_dietary_claims' => 'Certificazioni e dichiarazioni',
-		'organoleptic_characteristics'  => 'Caratteristiche organolettiche',
-	);
-
-	$html = '<div class="preview-product-facts">';
-	foreach ( $fields as $key => $label ) {
-		if ( empty( $product[ $key ] ) ) {
-			continue;
-		}
-		$html .= '<details class="ugolini-product-fact" open><summary>' . esc_html( $label ) . '</summary><p>' . nl2br( esc_html( $product[ $key ] ) ) . '</p></details>';
-	}
-	return '<!-- wp:html -->' . $html . '</div><!-- /wp:html -->';
-}
-
-/** Synchronize SureCart product order and factual detail content with preview. */
-function ugolini_group_seed_product_details() {
-	if ( ! current_user_can( 'manage_options' ) || get_option( 'ugolini_group_products_624_seeded' ) ) {
-		return;
-	}
-
-	$products = ugolini_group_bundled_products();
-	if ( 20 !== count( $products ) ) {
-		return;
-	}
-
-	$complete = true;
-	foreach ( $products as $index => $product ) {
-		$post = get_page_by_path( sanitize_title( $product['slug'] ), OBJECT, 'sc_product' );
-		if ( ! $post ) {
-			$complete = false;
-			continue;
-		}
-		$result = wp_update_post(
-			array(
-				'ID'           => $post->ID,
-				'menu_order'   => $index,
-				'post_content' => ugolini_group_product_facts_content( $product ),
-			),
-			true
-		);
-		if ( is_wp_error( $result ) ) {
-			$complete = false;
-		}
-	}
-
-	if ( $complete ) {
-		update_option( 'ugolini_group_products_624_seeded', 1, false );
-	}
-}
 
 /** Expand dynamic theme tokens even when a nested pattern saved them as text. */
 function ugolini_group_expand_legacy_shortcodes( $content ) {
@@ -1135,37 +522,6 @@ function ugolini_group_collection_image( $term ) {
 	return 'cdn.shopify.com' === wp_parse_url( $image, PHP_URL_HOST ) ? add_query_arg( 'width', 360, $image ) : $image;
 }
 
-/** Return up to four images belonging to the requested SureCart collection. */
-function ugolini_group_collection_images( $term, $limit = 4 ) {
-	if ( ! $term instanceof WP_Term ) return array();
-	$query = new WP_Query(
-		array(
-			'post_type' => 'sc_product', 'post_status' => current_user_can( 'edit_posts' ) ? array( 'publish', 'draft' ) : 'publish',
-			'posts_per_page' => $limit, 'orderby' => 'menu_order', 'order' => 'ASC', 'fields' => 'ids', 'no_found_rows' => true,
-			'tax_query' => array( array( 'taxonomy' => 'sc_collection', 'field' => 'term_id', 'terms' => $term->term_id ) ),
-		)
-	);
-	return array_values( array_filter( array_map( static fn( $id ) => (string) get_the_post_thumbnail_url( $id, 'large' ), $query->posts ) ) );
-}
-
-/** Use the actual gallery for single-product collections with editorial image blocks. */
-function ugolini_group_editorial_images( $term, $limit = 4 ) {
-	$galleries = array(
-		'tincaviar-lattine-per-caviale' => array(
-			'https://cdn.shopify.com/s/files/1/0837/7650/4140/files/lattine-tincaviar_2.png?v=1776183930',
-			'https://cdn.shopify.com/s/files/1/0837/7650/4140/files/lattine-tincaviar_3.png?v=1776183931',
-			'https://cdn.shopify.com/s/files/1/0837/7650/4140/files/lattine-tincaviar_1.png?v=1776183931',
-		),
-		'confit-cipolle-rosse' => array(
-			'https://ugolinigroup.com/wp-content/uploads/2026/08/8763-confit-cipolle-rosse-ugolini-gourmet-1.jpg',
-			'https://ugolinigroup.com/wp-content/uploads/2026/08/8763-confit-cipolle-rosse-ugolini-gourmet-10.jpg',
-			'https://ugolinigroup.com/wp-content/uploads/2026/08/8763-confit-cipolle-rosse-ugolini-gourmet-11.jpg',
-		),
-	);
-	$slug = get_post_field( 'post_name', get_queried_object_id() );
-	return isset( $galleries[ $slug ] ) ? array_slice( $galleries[ $slug ], 0, $limit ) : ugolini_group_collection_images( $term, $limit );
-}
-
 /** Count products related to a collection, including drafts for editors. */
 function ugolini_group_collection_count( $term ) {
 	$query = new WP_Query(
@@ -1253,61 +609,7 @@ add_shortcode( 'ugolini_collection_tabs', 'ugolini_group_collection_tabs_shortco
 
 /** Render an image-led, collapsible introduction for the current collection. */
 function ugolini_group_collection_editorial_shortcode() {
-	if ( ugolini_wp_content_ready() ) return ugolini_wp_collection_editorial();
-	$copy = array(
-		'caviareat'       => array( 'CaviarEat', 'Caviale di storione, caviale vegano e altre specialità della collezione.', 'La gamma comprende caviali di storione, caviale vegano e filetti di acciughe. Consulta la singola scheda per conoscere le caratteristiche di ogni prodotto.' ),
-		'luxureat'        => array( 'LuxurEat', 'Tartufi, caviali, tartare e altre specialità gourmet.', 'La collezione riunisce tartufi, caviali, tartare di pesce, oli, salse e preparazioni al tartufo. Ogni referenza conserva ingredienti, formati e indicazioni propri.' ),
-		'marmellate'       => array(
-			'Marmellate gastronomiche Ugolini Group',
-			'Note agrodolci pensate per accompagnare formaggi, salumi e carni.',
-			'La collezione nasce dall’incontro tra ortaggi selezionati e ingredienti della tradizione italiana. La confit di cipolle rosse all’Aceto Balsamico di Modena IGP porta in tavola una consistenza morbida e un profilo agrodolce, ideale per creare contrasti equilibrati negli antipasti e nei secondi piatti.',
-		),
-		'olio-al-tartufo'   => array(
-			'Oli al tartufo Ugolini Group',
-			'Il profumo del tartufo bianco e nero incontra l’olio extra vergine di oliva.',
-			'Pensati per completare il piatto al momento del servizio, gli oli al tartufo Ugolini valorizzano pasta, risotti, uova, carne e verdure. Bastano poche gocce per aggiungere una nota aromatica riconoscibile, mantenendo semplice e immediato l’utilizzo in cucina.',
-		),
-		'pesto'             => array(
-			'Pesti Ugolini Group',
-			'Ricette pronte per condire pasta, bruschette e preparazioni creative.',
-			'Dal Pesto alla Genovese alle versioni rosse, vegane e al tartufo, la collezione riunisce interpretazioni diverse di uno dei condimenti più versatili della cucina italiana. Ogni vaso è pronto all’uso e può diventare condimento, farcitura o base per una ricetta.',
-		),
-		'salse-funghi'      => array(
-			'Salse ai funghi Ugolini Group',
-			'Porcini e champignon in creme morbide, pronte per la cucina di ogni giorno.',
-			'Le salse ai funghi sono pensate per risotti, pasta fresca, crostini e ripieni. La consistenza cremosa consente di utilizzarle direttamente oppure di stemperarle con panna o latte, adattandole con facilità alla preparazione desiderata.',
-		),
-		'salse-tartufo'     => array(
-			'Specialità al tartufo Ugolini Group',
-			'Salse, creme e condimenti che portano il carattere del tartufo in tavola.',
-			'La collezione comprende salsa tartufata, creme, pesto, ketchup, sugo al tartufo e tartufo estivo intero. Formati e ricette differenti permettono di completare pasta, riso, uova, carne, verdure e crostini con un ingrediente pronto all’uso e facile da dosare.',
-		),
-		'sughi'             => array(
-			'Sughi Ugolini Group',
-			'Ricette italiane pronte per una tavola semplice, generosa e ricca di gusto.',
-			'Dal ragù alla Bolognese alla versione vegana, dall’arrabbiata alla bruschetta piccantina e al sugo al tartufo, la collezione offre condimenti pronti per pasta, crostini e piatti conviviali. Una gamma costruita intorno al pomodoro italiano e a ricette immediatamente riconoscibili.',
-		),
-		'tin-caviar'       => array( 'Tin Caviar', 'Lattine per il confezionamento del caviale e delle uova di pesce.', 'La collezione presenta lattine in banda stagnata e alluminio dedicate al confezionamento del caviale e delle uova di pesce.' ),
-		'truffleat'        => array( 'Truffleat', 'Tartufi, condimenti e accessori dedicati al tartufo.', 'La gamma comprende tartufi, oli, salse, condimenti, pasta, riso e strumenti per il taglio del tartufo. Le informazioni specifiche sono riportate nelle schede dei singoli prodotti.' ),
-	);
-	$terms   = ugolini_group_get_collections();
-	$current = is_tax( 'sc_collection' ) ? get_queried_object()->slug : '';
-	$editorial_image = static function( $slug ) {
-		return get_theme_file_uri( 'assets/images/collection-editorial/' . ( $slug ?: 'all' ) . '.jpg' );
-	};
-	$panels = '';
-	$render = static function( $slug, $name, $lead, $details, $image, $active ) {
-		if ( ! $image ) return '';
-		$eyebrow = in_array( $slug, array( 'caviareat', 'truffleat', 'luxureat', 'tin-caviar' ), true ) ? $name : 'Collezione Ugolini Group';
-		return '<section class="ugolini-collection-editorial alignwide" data-collection-editorial="' . esc_attr( $slug ) . '"' . ( $active ? '' : ' hidden' ) . '><div class="ugolini-collection-editorial__media"><img src="' . esc_url( $image ) . '" alt="" loading="lazy" decoding="async"><div class="ugolini-collection-editorial__content"><div class="ugolini-collection-editorial__title"><p class="ugolini-eyebrow">' . esc_html( $eyebrow ) . '</p><h2>' . esc_html( $name ) . '</h2></div><div class="ugolini-collection-editorial__intro"><p>' . esc_html( $lead ) . '</p><details open><summary>' . esc_html__( 'Scopri la collezione', 'ugolini-group' ) . '</summary><p>' . esc_html( $details ) . '</p><p>' . esc_html__( 'Consulta ogni scheda per ingredienti, formati, modalità d’uso e certificazioni disponibili.', 'ugolini-group' ) . '</p></details></div></div></div></section>';
-	};
-	$panels .= $render( '', 'Tutti i prodotti', 'Tutta la gamma Ugolini Group.', 'Esplora le collezioni e consulta la scheda di ciascun prodotto.', $editorial_image( '' ), '' === $current );
-	foreach ( $terms as $term ) {
-		$description = trim( wp_strip_all_tags( term_description( $term ) ) );
-		$content = $copy[ $term->slug ] ?? array( $term->name, $description, $description );
-		$panels .= $render( $term->slug, $term->name, $description ?: $content[1], $content[2], $editorial_image( $term->slug ), $current === $term->slug );
-	}
-	return $panels;
+	return ugolini_wp_collection_editorial();
 }
 add_shortcode( 'ugolini_collection_editorial', 'ugolini_group_collection_editorial_shortcode' );
 
@@ -1337,27 +639,9 @@ function ugolini_group_icon( $name, $label = '' ) {
 	return '<svg class="lucide lucide-' . esc_attr( $name ) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' . ( $label ? ' role="img" aria-label="' . esc_attr( $label ) . '"' : ' aria-hidden="true"' ) . '>' . $icons[ $name ] . '</svg>';
 }
 
-/** Read and validate the single event data source shared by Home and Events. */
+/** Read the WordPress event records shared by Home and Events. */
 function ugolini_group_events_data() {
-	if ( ugolini_wp_content_ready() ) return ugolini_wp_events();
-	static $events = null;
-	if ( null !== $events ) return $events;
-	$path = get_theme_file_path( 'data/events.json' );
-	$data = is_readable( $path ) ? json_decode( file_get_contents( $path ), true ) : array();
-	$events = array_values(
-		array_filter(
-			is_array( $data ) ? $data : array(),
-			static function ( $event ) {
-				return is_array( $event )
-					&& ! empty( $event['id'] )
-					&& ! empty( $event['title'] )
-					&& preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['startDate'] ?? '' )
-					&& preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['endDate'] ?? '' )
-					&& $event['startDate'] <= $event['endDate'];
-			}
-		)
-	);
-	return $events;
+	return ugolini_wp_events();
 }
 
 /** Compare calendar dates only, using the WordPress site timezone for today. */
@@ -1423,7 +707,7 @@ function ugolini_group_event_deck( $events, $heading, $home = false ) {
 		$status = ugolini_group_event_status( $event );
 		$image  = ugolini_group_event_image_url( $event );
 		$base   = pathinfo( $event['image'], PATHINFO_FILENAME );
-		$has_sizes = file_exists( get_theme_file_path( 'assets/images/events/' . $base . '-400.jpg' ) ) && file_exists( get_theme_file_path( 'assets/images/events/' . $base . '-1200.jpg' ) );
+		$has_sizes = ugolini_wp_theme_media_exists( 'assets/images/events/' . $base . '-400.jpg' ) && ugolini_wp_theme_media_exists( 'assets/images/events/' . $base . '-1200.jpg' );
 		$small  = $has_sizes ? get_theme_file_uri( 'assets/images/events/' . $base . '-400.jpg' ) : $image;
 		$large  = $has_sizes ? get_theme_file_uri( 'assets/images/events/' . $base . '-1200.jpg' ) : $image;
 		$srcset = $has_sizes ? ' srcset="' . esc_url( $small ) . ' 400w, ' . esc_url( $large ) . ' 1200w" sizes="(max-width: 767px) 100vw, 50vw"' : '';
@@ -1493,109 +777,14 @@ function ugolini_group_register_news() {
 }
 add_action( 'init', 'ugolini_group_register_news', 0 );
 
-function ugolini_group_news_data() {
-	if ( ugolini_wp_content_ready() ) return array();
-	$data = json_decode( (string) file_get_contents( get_theme_file_path( 'data/events.json' ) ), true );
-	return array_values( array_filter( is_array( $data ) ? $data : array(), static fn( $item ) => is_array( $item ) && ( $item['kind'] ?? '' ) === 'news' && ! empty( $item['id'] ) && ! empty( $item['title'] ) ) );
-}
-
-/** Keep article media on Ugolini, reusing a previously imported source image. */
-function ugolini_group_news_image( $url, $post_id ) {
-	if ( ! $url || ! wp_http_validate_url( $url ) || 'luxureat.cn' !== wp_parse_url( $url, PHP_URL_HOST ) ) return 0;
-	$existing = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'fields' => 'ids', 'posts_per_page' => 1, 'meta_key' => '_ugolini_news_source', 'meta_value' => $url ) );
-	if ( $existing ) return (int) $existing[0];
-	require_once ABSPATH . 'wp-admin/includes/media.php';
-	require_once ABSPATH . 'wp-admin/includes/file.php';
-	require_once ABSPATH . 'wp-admin/includes/image.php';
-	$id = media_sideload_image( $url, $post_id, null, 'id' );
-	if ( is_wp_error( $id ) ) return 0;
-	update_post_meta( $id, '_ugolini_news_source', $url );
-	return (int) $id;
-}
-
 /** Import one article per administrator visit, so media processing stays bounded. */
-function ugolini_group_import_news() {
-	if ( ! current_user_can( 'manage_options' ) ) return;
-	if ( ! get_option( 'ugolini_group_news_701_initialized' ) ) {
-		$page = get_page_by_path( 'events', OBJECT, 'page' );
-		$content = ugolini_group_page_pattern_content( 'page-events' );
-		if ( $page && $content ) wp_update_post( array( 'ID' => $page->ID, 'post_content' => $content ) );
-		flush_rewrite_rules( false );
-		update_option( 'ugolini_group_news_701_initialized', 1, false );
-	}
-	foreach ( ugolini_group_news_data() as $news ) {
-		$slug = sanitize_title( $news['id'] );
-		$existing = get_page_by_path( $slug, OBJECT, 'ugolini_news' );
-		if ( $existing && 'publish' === $existing->post_status && ( ! in_array( $news['id'], array( 'fhc-shanghai-2026-breakfast', 'fhc-shanghai-2026-pancakes' ), true ) || get_post_meta( $existing->ID, '_ugolini_news_full_2026', true ) ) ) {
-			if ( get_the_date( 'Y-m-d', $existing ) !== $news['date'] ) wp_update_post( array( 'ID' => $existing->ID, 'post_date' => $news['date'] . ' 12:00:00', 'edit_date' => true ) );
-			continue;
-		}
-		$terms = term_exists( 'Notizie', 'category' );
-		if ( ! $terms ) $terms = wp_insert_term( 'Notizie', 'category' );
-		$category = ! is_wp_error( $terms ) ? (int) ( is_array( $terms ) ? $terms['term_id'] : $terms ) : 0;
-		$post_id = $existing ? (int) $existing->ID : wp_insert_post( array(
-			'post_type' => 'ugolini_news', 'post_status' => 'draft', 'post_name' => $slug,
-			'post_title' => sanitize_text_field( $news['title'] ),
-			'post_excerpt' => sanitize_text_field( $news['intro'] ),
-			'post_date' => $news['date'] . ' 12:00:00',
-			'post_category' => $category ? array( $category ) : array(),
-			'comment_status' => 'closed', 'ping_status' => 'closed',
-		), true );
-		if ( is_wp_error( $post_id ) ) return;
-		update_post_meta( $post_id, '_ugolini_news_author', sanitize_text_field( $news['author'] ?? 'LuxurEat' ) );
-		update_post_meta( $post_id, '_ugolini_news_source', esc_url_raw( $news['sourceUrl'] ?? '' ) );
-		$images = array();
-		$cover_id = ugolini_group_news_image( $news['cardImage'] ?? '', $post_id );
-		if ( $cover_id ) {
-			set_post_thumbnail( $post_id, $cover_id );
-			$images[ $news['cardImage'] ] = wp_get_attachment_url( $cover_id );
-		}
-		$content = '<p class="ugolini-news-intro"><strong>' . esc_html( $news['intro'] ) . '</strong></p>';
-		foreach ( $news['opening'] ?? array() as $paragraph ) $content .= '<p>' . esc_html( $paragraph ) . '</p>';
-		foreach ( $news['sections'] ?? array() as $section ) {
-			$content .= '<h2>' . esc_html( $section['heading'] ) . '</h2>';
-			foreach ( $section['paragraphs'] ?? array() as $paragraph ) $content .= '<p>' . esc_html( $paragraph ) . '</p>';
-			foreach ( $section['media'] ?? array() as $media ) {
-				if ( 'video' === ( $media['type'] ?? '' ) && ! empty( $news['video'] ) ) {
-					$video_url = ! empty( $news['videoAsset'] ) ? get_theme_file_uri( $news['videoAsset'] ) : $news['video'];
-					$poster_url = ! empty( $news['videoPosterAsset'] ) ? get_theme_file_uri( $news['videoPosterAsset'] ) : ( $news['videoPoster'] ?? '' );
-					$content .= '<figure class="wp-block-video"><video controls playsinline preload="none" poster="' . esc_url( $poster_url ) . '" src="' . esc_url( $video_url ) . '"></video>';
-					if ( ! empty( $news['videoCreditUrl'] ) ) $content .= '<figcaption>Video: <a href="' . esc_url( $news['videoCreditUrl'] ) . '" rel="noopener noreferrer" target="_blank">' . esc_html( $news['videoCredit'] ?? 'Fonte' ) . '</a></figcaption>';
-					$content .= '</figure>';
-				} elseif ( ! empty( $media['src'] ) ) {
-					if ( ! isset( $images[ $media['src'] ] ) ) {
-						$id = ugolini_group_news_image( $media['src'], $post_id );
-						$images[ $media['src'] ] = $id ? wp_get_attachment_url( $id ) : $media['src'];
-					}
-					$content .= '<figure class="wp-block-image"><img src="' . esc_url( $images[ $media['src'] ] ) . '" alt="' . esc_attr( $media['alt'] ?? '' ) . '" loading="lazy"></figure>';
-				}
-			}
-		}
-		if ( ! empty( $news['galleryId'] ) ) $content .= '<p><a href="' . esc_url( add_query_arg( 'evento', sanitize_title( $news['galleryId'] ), home_url( '/galleria/' ) ) ) . '#ugolini-gallery-title">Guarda i video dell’evento →</a></p>';
-		if ( ! empty( $news['sourceUrl'] ) ) $content .= '<p class="ugolini-news-source"><a href="' . esc_url( $news['sourceUrl'] ) . '" rel="noopener noreferrer" target="_blank">Fonte originale ↗</a></p>';
-		wp_update_post( array( 'ID' => $post_id, 'post_content' => wp_kses_post( $content ), 'post_status' => 'publish', 'post_date' => $news['date'] . ' 12:00:00', 'edit_date' => true ) );
-		if ( in_array( $news['id'], array( 'fhc-shanghai-2026-breakfast', 'fhc-shanghai-2026-pancakes' ), true ) ) update_post_meta( $post_id, '_ugolini_news_full_2026', '1' );
-		return;
-	}
-}
+
 
 function ugolini_group_news_archive() {
 	if ( ugolini_group_requested_event() ) return '';
 	$posts = get_posts( array( 'post_type' => 'ugolini_news', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'date', 'order' => 'DESC' ) );
 	$cards = '';
-	$by_slug = array();
-	foreach ( $posts as $post ) $by_slug[ $post->post_name ] = $post;
-	foreach ( ugolini_group_news_data() as $news ) {
-		$slug = sanitize_title( $news['id'] );
-		$post = $by_slug[ $slug ] ?? null;
-		if ( $post ) {
-			$cards .= '<article class="ugolini-news-card"><a href="' . esc_url( get_permalink( $post ) ) . '">' . get_the_post_thumbnail( $post, 'large', array( 'loading' => 'lazy' ) ) . '<span class="ugolini-news-card__body"><time datetime="' . esc_attr( get_the_date( 'Y-m-d', $post ) ) . '">' . esc_html( get_the_date( 'j F Y', $post ) ) . '</time><h3>' . esc_html( get_the_title( $post ) ) . '</h3><p>' . esc_html( get_the_excerpt( $post ) ) . '</p><span class="ugolini-news-card__link">Leggi la notizia →</span></span></a></article>';
-			unset( $by_slug[ $slug ] );
-		} elseif ( ! empty( $news['sourceUrl'] ) ) {
-			$cards .= '<article class="ugolini-news-card"><a href="' . esc_url( $news['sourceUrl'] ) . '"><img src="' . esc_url( $news['cardImage'] ?? '' ) . '" alt="' . esc_attr( $news['title'] ) . '" loading="lazy"><span class="ugolini-news-card__body"><time datetime="' . esc_attr( $news['date'] ?? '' ) . '">' . esc_html( $news['date'] ?? '' ) . '</time><h3>' . esc_html( $news['title'] ) . '</h3><p>' . esc_html( $news['intro'] ?? '' ) . '</p><span class="ugolini-news-card__link">Leggi la notizia →</span></span></a></article>';
-		}
-	}
-	foreach ( $by_slug as $post ) {
+	foreach ( $posts as $post ) {
 		$cards .= '<article class="ugolini-news-card"><a href="' . esc_url( get_permalink( $post ) ) . '">' . get_the_post_thumbnail( $post, 'large', array( 'loading' => 'lazy' ) ) . '<span class="ugolini-news-card__body"><time datetime="' . esc_attr( get_the_date( 'Y-m-d', $post ) ) . '">' . esc_html( get_the_date( 'j F Y', $post ) ) . '</time><h3>' . esc_html( get_the_title( $post ) ) . '</h3><p>' . esc_html( get_the_excerpt( $post ) ) . '</p><span class="ugolini-news-card__link">Leggi la notizia →</span></span></a></article>';
 	}
 	if ( ! $cards ) return '';
@@ -1605,295 +794,27 @@ add_shortcode( 'ugolini_news', 'ugolini_group_news_archive' );
 
 /** Collection-aware editorial and cooking blocks for product pages. */
 function ugolini_group_product_story_shortcode() {
-	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_story_shortcode' );
-	$terms = is_singular() ? wp_get_post_terms( get_the_ID(), 'sc_collection' ) : array();
-	$term  = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
-	$slug = $term instanceof WP_Term ? $term->slug : 'salse-tartufo';
-	$link = $term instanceof WP_Term ? get_term_link( $term ) : home_url( '/products/' );
-	$copy = array(
-		'caviareat'       => array( 'CaviarEat', 'Caviali di storione, caviale vegano e altre specialità della collezione.', 'La gamma comprende referenze diverse: consulta la singola scheda per caratteristiche, formato e indicazioni di conservazione.' ),
-		'luxureat'        => array( 'LuxurEat', 'Tartufi, caviali, tartare e altre specialità gourmet.', 'Scopri le diverse referenze della collezione e consulta ogni scheda per ingredienti, formati e modalità d’uso.' ),
-		'tin-caviar'      => array( 'Tin Caviar', 'Lattine per il confezionamento del caviale e delle uova di pesce.', 'La collezione comprende confezioni in banda stagnata e alluminio; consulta la scheda per i dettagli della referenza.' ),
-		'truffleat'       => array( 'Truffleat', 'Tartufi, oli, salse, condimenti e accessori.', 'Esplora le specialità al tartufo e gli strumenti della collezione, verificando le caratteristiche di ogni prodotto nella relativa scheda.' ),
-		'pesto'           => array( 'Pesti Ugolini Group', 'Ricette pronte per condire pasta, bruschette e preparazioni creative.', 'Dal pesto alla Genovese alle varianti rosse e vegetali, ogni referenza mantiene ingredienti, formati e indicazioni d’uso propri: consulta la scheda del prodotto prima del servizio.' ),
-		'sughi'           => array( 'Sughi Ugolini Group', 'Ricette italiane pronte per una tavola semplice, generosa e ricca di gusto.', 'La collezione comprende preparazioni al pomodoro, ragù e proposte dal profilo più deciso. Scalda dolcemente e completa il piatto seguendo sempre le indicazioni della singola referenza.' ),
-		'marmellate'      => array( 'Marmellate gastronomiche Ugolini Group', 'Note agrodolci pensate per accompagnare formaggi, salumi e carni.', 'Le diverse combinazioni di frutta e ortaggi aiutano a costruire contrasti equilibrati su taglieri, aperitivi e secondi piatti. Parti da una piccola quantità e regola l’abbinamento al gusto.' ),
-		'olio-al-tartufo' => array( 'Oli al tartufo Ugolini Group', 'Il profumo del tartufo bianco e nero incontra l’olio extra vergine di oliva.', 'Pensati come condimenti di finitura, valorizzano pasta, risotti, uova, carne e verdure. Bastano poche gocce; ingredienti e modalità di conservazione restano quelli riportati in etichetta.' ),
-		'salse-funghi'    => array( 'Salse ai funghi Ugolini Group', 'Porcini e champignon in creme morbide, pronte per la cucina di ogni giorno.', 'Servile su primi piatti, crostini, carne o verdure e regola la consistenza con moderazione. Ogni ricetta conserva il proprio profilo e le informazioni specifiche della confezione.' ),
-		'salse-tartufo'   => array( 'Specialità al tartufo Ugolini Group', 'Salse, creme e condimenti che portano il carattere del tartufo in tavola.', 'La collezione riunisce ricette e formati diversi per completare pasta, riso, uova, carne, verdure e crostini con un prodotto pronto all’uso e facile da dosare.' ),
-	);
-	$content = $copy[ $slug ] ?? $copy['salse-tartufo'];
-	$image = get_the_post_thumbnail_url( get_the_ID(), 'full' );
-	$slides = $image ? '<img class="ugolini-carousel__slide is-active" src="' . esc_url( $image ) . '" alt="" loading="lazy">' : '';
-	if ( is_wp_error( $link ) ) $link = home_url( '/products/' );
-	return '<section class="ugolini-product-story"><div class="ugolini-carousel ugolini-product-story__media" data-carousel data-product-gallery-story>' . $slides . '</div><div class="ugolini-product-story__copy"><div><p class="ugolini-eyebrow">Continua a scoprire</p><h2>' . esc_html( $content[0] ) . '</h2></div><div><p>' . esc_html( $content[1] ) . '</p><p>' . esc_html( $content[2] ) . '</p><a href="' . esc_url( $link ) . '#ugolini-products">Vai alla collezione</a></div></div></section>';
+	return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_story_shortcode' );
 }
 add_shortcode( 'ugolini_product_story', 'ugolini_group_product_story_shortcode' );
 
-/** Licensed product imagery shared by the guide and collection editorial. */
-function ugolini_group_product_editorial_media( $post_id = 0 ) {
-	static $data = null;
-	if ( null === $data ) {
-		$path = get_theme_file_path( 'data/product-films.json' );
-		$data = is_readable( $path ) ? json_decode( file_get_contents( $path ), true ) : array();
-	}
-	$post_id = $post_id ?: get_queried_object_id();
-	$keys = $data['products'][ get_post_field( 'post_name', $post_id ) ] ?? array();
-	$photos = array();
-	$posters = array();
-	foreach ( $keys as $key ) {
-		$media = $data['media'][ $key ] ?? null;
-		if ( ! $media || empty( $media['photo'] ) ) continue;
-		$photos[] = get_theme_file_uri( 'assets/images/' . $media['photo'] );
-		$posters[] = get_theme_file_uri( 'assets/videos/' . $media['file'] . '.jpg' );
-	}
-	return array( 'photos' => $photos, 'guide' => array_merge( $photos, $posters ) );
-}
-
 /** Series-specific tasting and use guide. Product labels remain the authority. */
 function ugolini_group_product_guide_shortcode() {
-	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_guide_shortcode' );
-	$terms = is_singular() ? wp_get_post_terms( get_the_ID(), 'sc_collection' ) : array();
-	$term  = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
-	$slug  = $term instanceof WP_Term ? $term->slug : 'salse-tartufo';
-	$product_slug = get_post_field( 'post_name', get_the_ID() );
-	$is_sturgeon_caviar = 'caviareat' === $slug && ! in_array( $product_slug, array( 'caviale-vegano', 'acciughe-sott-olio-100-gr' ), true );
-	$guides = array(
-		'caviareat' => array(
-			array( 'sparkles', 'Eccellenza della Materia Prima', 'Solo materie prime selezionate danno vita a un caviale dal gusto autentico e raffinato.\n\nOgni fase della produzione è curata con precisione per garantire qualità, purezza e un sapore inconfondibile, espressione della nostra dedizione all’eccellenza.' ),
-			array( 'book-open', 'Benessere e Cura dello Storione', 'Gli storioni crescono in un ambiente controllato e rispettoso, seguendo i loro ritmi naturali.\n\nAttenzione quotidiana, alimentazione equilibrata e tempi di maturazione lunghi assicurano il loro benessere e un caviale di qualità superiore.' ),
-			array( 'package-check', 'Confezionamento di Precisione', 'Ogni confezione viene realizzata con cura e competenza per preservare freschezza e gusto.\n\nIl rigoroso controllo della catena del freddo e la tracciabilità completa della filiera garantiscono un prodotto perfetto in ogni dettaglio.' ),
-			array( 'badge-check', 'Consulenza e Servizio Dedicato', 'Offriamo un servizio personalizzato, rapido e attento alle esigenze di ogni cliente.\n\nDalla scelta del caviale alla consegna, accompagniamo ogni esperienza con professionalità, competenza e una passione che fa la differenza.' ),
-		),
-		'caviareat-vegano' => array(
-			array( 'sparkles', 'Ispirazione marina', 'Il caviale vegano nasce da alghe marine. Presentalo in piccole quantità per valorizzarne colore, consistenza e carattere.' ),
-			array( 'utensils', 'Come servirlo', 'Usalo come finitura per antipasti e piccoli assaggi. La scheda prodotto indica le caratteristiche della referenza.' ),
-			array( 'book-open', 'Abbinamenti', 'Scegli accompagnamenti delicati e costruisci l’assaggio gradualmente, lasciando spazio al sapore del prodotto.' ),
-			array( 'tag', 'Prima dell’uso', 'Verifica sempre ingredienti, allergeni, formato e conservazione riportati sulla confezione.' ),
-		),
-		'caviareat-acciughe' => array(
-			array( 'sparkles', 'Il carattere delle acciughe', 'I filetti di acciughe hanno un gusto deciso: inizia con una piccola quantità e completa il piatto secondo il tuo gusto.' ),
-			array( 'utensils', 'Come servirle', 'Provale su crostini oppure come ingrediente per salse e primi piatti, seguendo le indicazioni della referenza.' ),
-			array( 'book-open', 'Abbinamenti', 'Accosta le acciughe a preparazioni semplici, così la loro componente sapida resta riconoscibile.' ),
-			array( 'tag', 'Prima dell’uso', 'Consulta l’etichetta per ingredienti, allergeni, formato e conservazione, anche dopo l’apertura.' ),
-		),
-		'luxureat' => array(
-			array( 'sparkles', 'Una specialità da scoprire', 'Ogni referenza LuxurEat ha ingredienti e caratteristiche propri. Parti dalla sua scheda per conoscere il prodotto.' ),
-			array( 'utensils', 'Idee di utilizzo', 'Scegli preparazione e servizio in base alle indicazioni della singola referenza e al piatto che desideri creare.' ),
-			array( 'book-open', 'Costruire l’esperienza', 'Valorizza il carattere del prodotto con abbinamenti misurati, lasciando spazio al suo gusto e alla sua consistenza.' ),
-			array( 'tag', 'Prima dell’uso', 'Controlla in etichetta ingredienti, allergeni, formato, istruzioni e conservazione.' ),
-		),
-		'truffleat' => array(
-			array( 'sparkles', 'Il mondo del tartufo', 'La gamma comprende tartufi, condimenti e accessori. Ogni referenza ha una funzione e caratteristiche specifiche.' ),
-			array( 'utensils', 'Nel piatto', 'Per le referenze alimentari, segui le indicazioni d’uso e dosa il prodotto in funzione della preparazione.' ),
-			array( 'book-open', 'Scelta della referenza', 'Confronta ingredienti, formato e modalità d’impiego della singola scheda prima di scegliere la specialità o l’accessorio.' ),
-			array( 'tag', 'Prima dell’uso', 'Leggi sempre etichetta e istruzioni per uso, conservazione e manutenzione quando previste.' ),
-		),
-		'tin-caviar' => array(
-			array( 'package-check', 'Confezionamento', 'Le lattine sono pensate per il confezionamento del caviale e delle uova di pesce.' ),
-			array( 'sparkles', 'La presentazione', 'Scegli il formato più adatto alla referenza e al contesto di servizio consultando le specifiche del prodotto.' ),
-			array( 'book-open', 'Materiali e formati', 'La collezione comprende diverse soluzioni in metallo. Le caratteristiche sono descritte nella scheda.' ),
-			array( 'tag', 'Prima dell’uso', 'Verifica materiali, misure e indicazioni specifiche prima del confezionamento.' ),
-		),
-		'pesto' => array(
-			array( 'utensils', 'Come servirlo', 'Usalo per condire la pasta oppure come finitura per bruschette, focacce e preparazioni creative. Aggiungilo fuori dal fuoco o a calore moderato per conservarne il profilo aromatico.' ),
-			array( 'sparkles', 'Equilibrio nel piatto', 'Allungalo, se necessario, con poca acqua di cottura della pasta: aiuta a distribuire il condimento senza coprirne il gusto.' ),
-			array( 'book-open', 'Tradizione ligure', 'Il pesto è tradizionalmente associato alla pasta e al minestrone genovese; ogni referenza Ugolini mantiene però ingredienti e caratteristiche proprie.' ),
-			array( 'tag', 'Prima dell’uso', 'Controlla sempre in etichetta ingredienti, allergeni, quantità e indicazioni di conservazione della specifica referenza.' ),
-		),
-		'sughi' => array(
-			array( 'utensils', 'Come servirli', 'Scalda dolcemente e abbina a pasta, gnocchi o cereali; le referenze più dense possono accompagnare anche crostini e piatti conviviali.' ),
-			array( 'sparkles', 'Regolare la consistenza', 'Per la pasta, completa la preparazione in padella con poca acqua di cottura, così il sugo si lega in modo uniforme.' ),
-			array( 'book-open', 'Una gamma italiana', 'La collezione comprende ricette riconoscibili, dal ragù alla Bolognese alle proposte vegane e piccanti, costruite intorno al pomodoro italiano.' ),
-			array( 'tag', 'Prima dell’uso', 'Segui le condizioni di impiego e conservazione riportate sulla confezione; dopo l’apertura fa sempre fede l’etichetta del prodotto.' ),
-		),
-		'marmellate' => array(
-			array( 'utensils', 'Abbinamenti salati', 'Servi in piccole quantità con formaggi, salumi o carni: la componente agrodolce crea contrasto senza sostituire il sapore principale.' ),
-			array( 'sparkles', 'Costruire l’assaggio', 'Parti da una dose contenuta e aumenta gradualmente. Su un tagliere, prova prima il prodotto da solo e poi insieme all’accompagnamento.' ),
-			array( 'book-open', 'Non solo colazione', 'Queste sono marmellate gastronomiche: la collezione è pensata anche per aperitivi, taglieri e cucina salata.' ),
-			array( 'tag', 'Prima dell’uso', 'Verifica in etichetta ingredienti, allergeni e conservazione; usa sempre un utensile pulito per prelevare il prodotto.' ),
-		),
-		'olio-al-tartufo' => array(
-			array( 'utensils', 'Usalo a finitura', 'Versane poche gocce sul piatto pronto: pasta, risotti, uova, patate e verdure accolgono bene una finitura aromatica.' ),
-			array( 'sparkles', 'Dosaggio progressivo', 'Il profumo è protagonista: aggiungi il condimento poco alla volta e assaggia, per non coprire gli altri ingredienti.' ),
-			array( 'book-open', 'Bianco e nero', 'Le referenze al tartufo bianco e nero hanno profili distinti. Scegli la bottiglia in base alla ricetta e alle informazioni riportate nella scheda.' ),
-			array( 'tag', 'Luce e conservazione', 'Conserva secondo etichetta; per gli oli è buona pratica evitare luce e fonti di calore, che ne accelerano l’alterazione.' ),
-		),
-		'salse-funghi' => array(
-			array( 'utensils', 'Come servirle', 'Scalda dolcemente e usa con pasta, risotti, polenta, carni o crostini. Le creme possono anche completare ripieni e fondi.' ),
-			array( 'sparkles', 'Valorizzare la consistenza', 'Per un risultato più fluido, incorpora poco liquido caldo; per un crostino, mantieni invece la crema più compatta.' ),
-			array( 'book-open', 'Porcini e champignon', 'La collezione riunisce creme a base di funghi con caratteri differenti: consulta nome e ingredienti della referenza prima dell’abbinamento.' ),
-			array( 'tag', 'Prima dell’uso', 'Leggi sempre allergeni e modalità di conservazione in etichetta, soprattutto dopo l’apertura.' ),
-		),
-		'salse-tartufo' => array(
-			array( 'utensils', 'Come servirle', 'Usa la salsa con pasta, risotti, uova, patate, carni o crostini. Un riscaldamento delicato evita di appiattire la componente aromatica.' ),
-			array( 'sparkles', 'Dosare il tartufo', 'Inizia con una piccola quantità e completa dopo l’assaggio: il condimento deve sostenere, non coprire, la preparazione.' ),
-			array( 'book-open', 'Salse e creme', 'La gamma comprende consistenze e ricette diverse; ingredienti, percentuali e certificazioni vanno verificati sulla singola scheda prodotto.' ),
-			array( 'tag', 'Prima dell’uso', 'Rispetta le istruzioni riportate in etichetta per apertura, conservazione e durata; sono specifiche per ciascuna referenza.' ),
-		),
-	);
-	$guide_slug = $is_sturgeon_caviar ? 'caviareat' : ( 'caviareat' === $slug ? ( 'caviale-vegano' === $product_slug ? 'caviareat-vegano' : 'caviareat-acciughe' ) : $slug );
-	if ( ! isset( $guides[ $guide_slug ] ) ) return '';
-	$items = $guides[ $guide_slug ];
-	$intros_path = get_theme_file_path( 'data/product-guide-intros.json' );
-	$intros = is_readable( $intros_path ) ? json_decode( file_get_contents( $intros_path ), true ) : array();
-	if ( ! empty( $intros[ $product_slug ] ) ) $items[0] = array( 'sparkles', 'La referenza', $intros[ $product_slug ] );
-	if ( 'tartufo-estivo-intero' === $product_slug ) {
-		$items[1] = array( 'utensils', 'Come usarlo', 'Usa il tartufo estivo intero per rifinire pietanze e antipasti. Anche il liquido di governo può essere usato come condimento.' );
-		$items[2] = array( 'book-open', 'Conservazione', 'Dopo l’apertura conserva a +2 °C / +4 °C e consuma entro 6 giorni, seguendo le indicazioni in etichetta.' );
-	}
-	$images = ugolini_group_product_editorial_media()['guide'];
-	if ( ! $images ) $images = $term instanceof WP_Term ? ugolini_group_editorial_images( $term ) : array();
-	if ( ! $images ) $images = array( 'https://ugolinigroup.com/wp-content/uploads/2026/08/8831-sugo-tartufo-nero-ugolini-gourmet-7.jpg' );
-	$html  = '';
-	foreach ( $items as $index => $item ) {
-		$html .= '<article class="ugolini-product-guide__item"><div><h3>' . ugolini_group_icon( $item[0] ) . esc_html( $item[1] ) . '</h3><p>' . nl2br( esc_html( str_replace( '\\n', "\n", $item[2] ) ) ) . '</p></div><img src="' . esc_url( $images[ $index % count( $images ) ] ) . '" alt="" loading="lazy"></article>';
-	}
-	$image = $images[0];
-	$style = $image ? ' style="--ugolini-sticky-image:url(\'' . esc_url( $image ) . '\')"' : '';
-	return '<section class="ugolini-product-guide"><div class="alignwide"><div class="ugolini-product-guide__list">' . $html . '</div><div class="ugolini-product-guide__visual"' . $style . '><span>Guida alla collezione</span><h2>Assaggia, abbina, conosci</h2><p>Indicazioni pratiche per valorizzare questa famiglia di prodotti.</p></div></div></section>';
+	return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_guide_shortcode' );
 }
 add_shortcode( 'ugolini_product_guide', 'ugolini_group_product_guide_shortcode' );
 
-/** Collection-specific image break before the editorial stories. */
-function ugolini_group_product_editorial_banner( $slug ) {
-	$path = 'assets/images/product-editorial/banners/' . $slug . '.jpg';
-	if ( ! file_exists( get_theme_file_path( $path ) ) ) {
-		$path = 'assets/images/collection-heroes/' . $slug . '.jpg';
-	}
-	if ( ! file_exists( get_theme_file_path( $path ) ) ) return '';
-	return '<div class="ugolini-related-collection-banner" aria-hidden="true" style="--ugolini-related-hero:url(\'' . esc_url( get_theme_file_uri( $path ) ) . '\')"></div>';
-}
-
 /** Collection editorial, rendered as its own section immediately after product details. */
 function ugolini_group_product_editorial() {
-	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_editorial' );
-	$post_id = get_queried_object_id();
-	if ( ! is_singular( 'sc_product' ) ) return '';
-	$terms = wp_get_post_terms( $post_id, 'sc_collection' );
-	$term = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
-	if ( ! $term instanceof WP_Term ) return '';
-	$slug = $term->slug;
-	$non_sturgeon = in_array( get_post_field( 'post_name', $post_id ), array( 'caviale-vegano', 'acciughe-sott-olio-100-gr' ), true );
-	if ( 'caviareat' !== $slug || $non_sturgeon ) {
-		$copy = array(
-			'caviareat'       => array( 'Le specialità CaviarEat', 'La collezione riunisce caviali di storione, caviale vegano e filetti di acciughe. Le referenze presentano caratteristiche e formati differenti, descritti nelle rispettive schede prodotto.', 'Ogni prodotto ha caratteristiche, formati e indicazioni propri; la singola scheda ne riporta i dettagli.' ),
-			'luxureat'        => array( 'L’universo LuxurEat', 'La gamma riunisce tartufi, caviali, tartare e altre specialità gourmet. Comprende inoltre oli, salse e preparazioni al tartufo: ingredienti e formati cambiano da una referenza all’altra.', 'La gamma comprende anche oli, salse e preparazioni al tartufo, con referenze diverse per ingredienti e formato.' ),
-			'marmellate'      => array( 'Marmellate gastronomiche', 'La confit di cipolle rosse all’Aceto Balsamico di Modena IGP ha una consistenza morbida e un profilo agrodolce. È proposta come accompagnamento per formaggi, salumi e carni.', 'La confit di cipolle rosse all’Aceto Balsamico di Modena IGP unisce consistenza morbida e profilo agrodolce.' ),
-			'olio-al-tartufo' => array( 'Oli al tartufo', 'Due referenze a base di olio extra vergine di oliva portano il profumo del tartufo bianco o nero nel piatto. Sono pensate come condimento per crostini, ripieni, antipasti, primi e secondi.', 'Due referenze pensate come condimento per crostini, ripieni, antipasti, primi e secondi piatti.' ),
-			'pesto'           => array( 'Pesti Ugolini Group', 'La collezione comprende il Pesto alla Genovese, le varianti rosse, il pesto vegano e quello al tartufo. Le diverse ricette possono accompagnare pasta, bruschette e altre preparazioni.', 'Le diverse ricette della collezione possono accompagnare pasta, bruschette e altre preparazioni.' ),
-			'salse-funghi'    => array( 'Salse ai funghi', 'Le creme ai porcini e champignon riuniscono due referenze con caratteri differenti. La collezione è pensata per accompagnare risotti, pasta fresca, crostini e ripieni; ingredienti e formati sono indicati in ogni scheda.', 'Le salse della collezione sono pensate per risotti, pasta fresca, crostini e ripieni.' ),
-			'salse-tartufo'   => array( 'Specialità al tartufo', 'Salse e creme al tartufo nero, bianco e bianchetto affiancano pesto, ketchup e sugo al tartufo, oltre al tartufo estivo intero. La collezione comprende ricette e formati diversi per completare i piatti.', 'La collezione comprende salsa tartufata, creme, pesto, ketchup, sugo al tartufo e tartufo estivo intero.' ),
-			'sughi'           => array( 'Sughi Ugolini Group', 'La gamma comprende il ragù alla Bolognese, proposte vegane e piccanti, condimenti al pomodoro e sughi al tartufo. Sono ricette pronte per accompagnare pasta e altri piatti conviviali.', 'Dal ragù alla Bolognese alle proposte vegane e piccanti, la gamma comprende condimenti al pomodoro e sughi al tartufo.' ),
-			'tin-caviar'      => array( 'Tin Caviar', 'La collezione presenta lattine per il confezionamento del caviale e delle uova di pesce. La referenza comprende formati in banda stagnata e alluminio; i dettagli sono riportati nella scheda prodotto.', 'La referenza della collezione comprende lattine in banda stagnata e alluminio.' ),
-			'truffleat'       => array( 'Le specialità Truffleat', 'La gamma riunisce tartufi, oli, salse e condimenti, accanto ad accessori dedicati. Comprende anche pasta, riso e strumenti per il taglio del tartufo: ogni referenza ha caratteristiche proprie.', 'La gamma comprende anche pasta, riso e strumenti per il taglio del tartufo.' ),
-		);
-		if ( ! isset( $copy[ $slug ] ) ) return '';
-		$images = ugolini_group_product_editorial_media( $post_id )['photos'];
-		if ( ! $images ) $images = ugolini_group_editorial_images( $term, 2 );
-		$series_images = array(
-			'marmellate' => array( '192687642_m.jpg', '181382010_m.jpg' ),
-			'olio-al-tartufo' => array( '98843234_m.jpg', '178273414_m.jpg' ),
-			'salse-funghi' => array( '74609046_m.jpg', '229065274_m.jpg' ),
-			'tin-caviar' => array( 'https://ugolinigroup.com/wp-content/uploads/2026/10/323962191_m.jpg', 'https://ugolinigroup.com/wp-content/uploads/2026/10/287514122_m-scaled.jpg' ),
-		);
-		if ( 'tin-caviar' === $slug || ( ! ugolini_group_product_editorial_media( $post_id )['photos'] && isset( $series_images[ $slug ] ) ) ) {
-			$images = array_map( static fn( $file ) => str_starts_with( $file, 'https://' ) ? $file : get_theme_file_uri( 'assets/images/series-editorial/' . $file ), $series_images[ $slug ] );
-		}
-		if ( 'caviale-vegano' === get_post_field( 'post_name', $post_id ) ) {
-			$images[1] = content_url( 'uploads/2026/10/caviale-vegano-editorial.jpg' );
-		}
-		$product_slug = get_post_field( 'post_name', $post_id );
-		$chocolate_products = array( 'cioccolatini-al-tartufo-nero-e-bianco-50-gr', 'cioccolatini-desire-al-tartufo-e-peperoncino-50-gr' );
-		if ( in_array( $product_slug, $chocolate_products, true ) ) {
-			$images = array(
-				content_url( 'uploads/2026/10/243445520_m.jpg' ),
-				content_url( 'uploads/2026/10/64106785_m.jpg' ),
-			);
-		} else {
-			$replacements = array(
-				'burger.jpg' => '255782744_m.jpg',
-				'seaweed1.jpg' => 'serezniy260798891-scaled.jpg',
-				'truffle.jpg' => '191242956_m.jpg',
-				'caviar.jpg' => 'serezniy260798891-scaled.jpg',
-			);
-			if ( 'luxureat' === $slug && count( $images ) >= 2 && str_ends_with( $images[0], '/caviar.jpg' ) && str_ends_with( $images[1], '/caviar2.jpg' ) ) {
-				$images = array( content_url( 'uploads/2026/10/291928080_m.jpg' ), content_url( 'uploads/2026/10/314506786_m.jpg' ) );
-			} else {
-				foreach ( $images as &$image ) {
-					$filename = basename( wp_parse_url( $image, PHP_URL_PATH ) );
-					if ( isset( $replacements[ $filename ] ) ) $image = content_url( 'uploads/2026/10/' . $replacements[ $filename ] );
-				}
-				unset( $image );
-			}
-		}
-		if ( ! $images ) return '';
-		$products = get_posts( array( 'post_type' => 'sc_product', 'post_status' => 'publish', 'posts_per_page' => 3, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => 'sc_collection', 'field' => 'term_id', 'terms' => $term->term_id ) ) ) );
-		$names = '';
-		foreach ( $products as $product_id ) $names .= '<li>' . esc_html( get_the_title( $product_id ) ) . '</li>';
-		$data = $copy[ $slug ];
-		$description = trim( wp_strip_all_tags( term_description( $term ) ) ) ?: $data[1];
-		$editorial = '<section class="ugolini-caviareat-editorial ugolini-caviareat-editorial--series" aria-label="' . esc_attr( $term->name ) . '"><div class="ugolini-caviareat-editorial__row"><div><h2>' . esc_html( $data[0] ) . '</h2><p>' . esc_html( $description ) . '</p><p>' . esc_html( $data[1] ) . '</p></div><img src="' . esc_url( $images[0] ) . '" alt="' . esc_attr( $term->name ) . '" loading="lazy"></div><div class="ugolini-caviareat-editorial__row"><img src="' . esc_url( $images[1] ?? $images[0] ) . '" alt="' . esc_attr( $term->name ) . '" loading="lazy"><div class="ugolini-caviareat-editorial__copy-grid"><div><h3>La collezione</h3><p>' . esc_html( $data[2] ) . '</p><h3>Ogni prodotto ha la sua scheda</h3><p>Consulta ingredienti, formati e indicazioni d’uso della singola referenza.</p></div><div><h3>' . esc_html( $term->name ) . '</h3><p>' . esc_html( $description ) . '</p><ul>' . $names . '</ul></div></div></div></section>';
-		return ugolini_group_product_editorial_banner( $slug ) . '<section class="ugolini-caviareat-editorial-shell">' . $editorial . '</section>';
-	}
-	$spoons = get_theme_file_uri( 'assets/images/product-editorial/caviareat-dish.jpg' );
-	$ice = get_theme_file_uri( 'assets/images/product-editorial/caviareat-scallops.jpg' );
-	$editorial = '<section class="ugolini-caviareat-editorial" aria-label="CaviarEat"><div class="ugolini-caviareat-editorial__row"><div><h2>L’Equilibrio Perfetto tra Natura e Innovazione</h2><p>Ogni fase del nostro processo nasce dal rispetto per la vita e per l’ambiente.</p><p>Tecnologia, esperienza e attenzione quotidiana si fondono per creare un ecosistema armonioso, dove lo storione cresce in modo sano e naturale.</p><p>Un equilibrio che si riflette nella purezza e nell’eccellenza del nostro caviale.</p></div><img src="' . esc_url( $spoons ) . '" alt="Caviale nero, fotografia illustrativa" loading="lazy"></div><div class="ugolini-caviareat-editorial__row"><img src="' . esc_url( $ice ) . '" alt="Caviale nero, fotografia illustrativa" loading="lazy"><div class="ugolini-caviareat-editorial__copy-grid"><div><h3>Sapori autentici</h3><p>Ogni perla di caviale racchiude il piacere autentico della vita.</p><h3>La Cultura del Gusto</h3><p>Il caviale per noi è arte, tradizione e conoscenza.</p><p>Frutto di anni di esperienza e di una visione artigianale che valorizza la materia prima, rappresenta l’incontro tra passione italiana e perfezione naturale.</p></div><div><h3>CaviarEat</h3><p>Un invito a vivere ogni istante con eleganza e passione.</p><ul><li>Selezionato dalle acque più pure</li><li>Lavorato con cura artigianale</li><li>Sfumature, aromi e consistenze per veri intenditori.</li></ul></div></div></div></section>';
-	return ugolini_group_product_editorial_banner( $slug ) . '<section class="ugolini-caviareat-editorial-shell">' . $editorial . '</section>';
+	return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_editorial' );
 }
 /** Product pair films shown before the collection guide. */
 function ugolini_group_product_films() {
-	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_films' );
-	if ( ! is_singular( 'sc_product' ) ) return '';
-	$path = get_theme_file_path( 'data/product-films.json' );
-	$data = is_readable( $path ) ? json_decode( file_get_contents( $path ), true ) : null;
-	$slugs = $data['products'][ get_post_field( 'post_name', get_queried_object_id() ) ] ?? array();
-	if ( ! $slugs ) return '';
-	$pair_collections = array( 'luxureat', 'olio-al-tartufo', 'marmellate', 'pesto', 'salse-funghi', 'salse-tartufo', 'truffleat', 'tin-caviar' );
-	$terms = wp_get_post_terms( get_queried_object_id(), 'sc_collection' );
-	$collection = null;
-	if ( is_array( $terms ) ) {
-		foreach ( $terms as $term ) {
-			if ( ! in_array( $term->slug, $pair_collections, true ) && 'caviareat' !== $term->slug ) continue;
-			$collection = $term;
-			break;
-		}
-	}
-	$html = '<section class="ugolini-product-films-shell" aria-label="Video delle specialità"><div class="ugolini-product-films">';
-	foreach ( $slugs as $index => $slug ) {
-		$film = $data['media'][ $slug ] ?? null;
-		if ( ! $film ) continue;
-		$base = 'assets/videos/' . $film['file'];
-		$alt = $film['alt'];
-		if ( $collection && ( in_array( $collection->slug, $pair_collections, true ) || ( 'caviareat' === $collection->slug && 1 === $index ) ) ) {
-			$base = 'assets/videos/series-pairs/' . $collection->slug . '/' . sprintf( '%02d', $index + 1 );
-			$alt = $collection->name . ' ' . ( $index + 1 );
-		}
-		$replace = 'assets/videos/products/seaweed1' === $base;
-		$poster = $replace ? content_url( 'uploads/2026/10/ocean-all-products.jpg' ) : get_theme_file_uri( $base . '.jpg' );
-		$video = $replace ? content_url( 'uploads/2026/10/ocean-all-products.mp4' ) : get_theme_file_uri( $base . '.mp4' );
-		if ( $replace ) $alt = 'Riprese del mare';
-		$html .= '<video autoplay muted loop playsinline preload="none" poster="' . esc_url( $poster ) . '" aria-label="' . esc_attr( $alt ) . '" src="' . esc_url( $video ) . '"></video>';
-	}
-	return $html . '</div></section>';
+	return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_product_films' );
 }
 /** Five portrait films shared by every product in the same collection. */
 function ugolini_group_collection_films() {
-	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_collection_films' );
-	if ( ! is_singular( 'sc_product' ) ) return '';
-	$collections = array( 'caviareat', 'luxureat', 'marmellate', 'olio-al-tartufo', 'pesto', 'salse-funghi', 'salse-tartufo', 'sughi', 'tin-caviar', 'truffleat' );
-	$terms = wp_get_post_terms( get_queried_object_id(), 'sc_collection' );
-	if ( ! is_array( $terms ) ) return '';
-	foreach ( $terms as $term ) {
-		if ( ! in_array( $term->slug, $collections, true ) ) continue;
-		$html = '<section class="ugolini-collection-films-shell" aria-label="Video della collezione ' . esc_attr( $term->name ) . '"><div class="ugolini-collection-films">';
-		for ( $i = 1; $i <= 5; $i++ ) {
-			$base = 'assets/videos/collections/' . $term->slug . '/' . sprintf( '%02d', $i );
-			$html .= '<video autoplay muted loop playsinline preload="none" poster="' . esc_url( get_theme_file_uri( $base . '.jpg' ) ) . '" aria-label="' . esc_attr( $term->name . ' ' . $i ) . '" src="' . esc_url( get_theme_file_uri( $base . '.mp4' ) ) . '"></video>';
-		}
-		return $html . '</div></section>';
-	}
-	return '';
+	return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_collection_films' );
 }
 function ugolini_group_caviareat_editorial_after_details( $html, $block ) {
 	if ( is_singular( 'sc_product' ) && in_array( $block['blockName'] ?? '', array( 'core/shortcode', 'core/paragraph' ), true ) && str_contains( $html, '[ugolini_related_products]' ) ) return '';
@@ -1903,15 +824,7 @@ function ugolini_group_caviareat_editorial_after_details( $html, $block ) {
 	}
 	if ( 'core/html' === ( $block['blockName'] ?? '' ) && str_contains( $html, '/assets/images/ugolini-family.png' ) ) return str_replace( '/wp-content/themes/ugolini-group/assets/images/ugolini-family.png', 'https://ugolinigroup.com/wp-content/uploads/2026/10/ugolini-family.png', $html );
 	if ( is_page( 'chi-siamo' ) && 'core/html' === ( $block['blockName'] ?? '' ) && str_contains( $html, 'class="ugolini-timeline"' ) ) {
-		$moments = array(
-			array( 'Le origini', 'Renato e Renata', 'Nonno Renato avvia l’attività agricola di famiglia; sua figlia Renata porta personalmente il raccolto al mercato. Questo rapporto diretto con il cibo fresco e naturale diventa parte della memoria di Roberto.', get_theme_file_uri( 'assets/images/about/timeline-1.jpg' ) ),
-			array( 'L’esperienza', 'Dalla tavola alla cucina', 'Roberto cresce in questa cultura familiare e lavora per oltre vent’anni nella ristorazione. Il confronto con chef stellati gli permette di tradurre le esigenze quotidiane di cucina in criteri di qualità e funzionalità.', get_theme_file_uri( 'assets/images/about/timeline-2.jpg' ) ),
-			array( 'Il progetto', 'Le prime salse gourmet', 'Dalla collaborazione con lo chef Nino Cannavale nasce la prima linea di salse gourmet e al tartufo. Ugolini Group unisce così la memoria gastronomica di famiglia a prodotti pensati per la cucina professionale e la tavola.', get_theme_file_uri( 'assets/images/about/timeline-3.jpg' ) ),
-			array( 'La gamma oggi', 'Una scelta più ampia', 'La linea si sviluppa per professionisti, distribuzione e famiglie. Alle salse si aggiungono proposte vegane e biologiche; eventuali certificazioni Halal o Kosher restano specifiche delle singole referenze.', get_theme_file_uri( 'assets/images/about/timeline-4.png' ) ),
-		);
-		$articles = '';
-		foreach ( $moments as $moment ) $articles .= '<article><div><small>' . esc_html( $moment[0] ) . '</small><h3>' . esc_html( $moment[1] ) . '</h3><p>' . esc_html( $moment[2] ) . '</p><figure data-story-reveal><img src="' . esc_url( $moment[3] ) . '" alt="' . esc_attr( $moment[1] ) . '" loading="lazy"></figure></div><i aria-hidden="true">✦</i></article>';
-		return '<section class="ugolini-timeline ugolini-timeline--about" data-timeline aria-labelledby="ugolini-about-timeline-title"><div class="ugolini-timeline__inner"><header><h2 id="ugolini-about-timeline-title">Tradizione, esperienza e innovazione</h2><span aria-hidden="true"></span></header><div class="ugolini-timeline__track">' . $articles . '</div></div></section>';
+		return do_blocks( ugolini_wp_fragment( 'pattern-brand-timeline-about' ) );
 	}
 	if ( is_page( 'shop' ) && 'core/group' === ( $block['blockName'] ?? '' ) ) {
 		$class = $block['attrs']['className'] ?? '';
@@ -1954,7 +867,7 @@ add_filter( 'wp_sitemaps_posts_entry', static function( $entry, $post, $post_typ
 	return $entry;
 }, 10, 3 );
 
-/** Event details are query URLs backed by data/events.json, so they need their own sitemap. */
+/** WordPress event records keep their existing detail URLs in the sitemap. */
 add_action( 'wp_sitemaps_init', static function() {
 	wp_register_sitemap_provider( 'events', new class extends WP_Sitemaps_Provider {
 		protected $name = 'events';
@@ -2071,7 +984,7 @@ add_action( 'wp_head', static function() {
 		if ( ! $description ) $description = 'Scopri ' . $term->name . ' e le specialità selezionate da Ugolini Group.';
 		if ( is_tax( 'sc_collection' ) ) {
 			$path = 'assets/images/collection-heroes/' . $term->slug . '.jpg';
-			if ( file_exists( get_theme_file_path( $path ) ) ) $image = get_theme_file_uri( $path );
+			if ( ugolini_wp_theme_media_exists( $path ) ) $image = get_theme_file_uri( $path );
 		}
 		echo '<link rel="canonical" href="' . esc_url( $url ) . '" />' . "\n";
 	}
@@ -2092,81 +1005,7 @@ add_action( 'wp_head', static function() {
 }, 20 );
 
 function ugolini_group_cooking_suggestions_shortcode() {
-	if ( ugolini_wp_content_ready() && empty( $GLOBALS['ugolini_wp_exporting'] ) ) return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_cooking_suggestions_shortcode' );
-	if ( ! is_singular( 'sc_product' ) ) return '';
-	$terms = wp_get_post_terms( get_queried_object_id(), 'sc_collection' );
-	$term = is_array( $terms ) ? ( $terms[0] ?? null ) : null;
-	if ( ! $term instanceof WP_Term ) return '';
-	$product_slug = get_post_field( 'post_name', get_the_ID() );
-	$copy = array(
-		'caviareat'       => array( 'Idee da portare in tavola', array( 'Servire il caviale', 'Portalo in tavola ben fresco e aggiungilo all’ultimo momento, senza scaldarlo: così le perle conservano consistenza e sapore.' ), array( 'Bocconi delicati', 'Provalo su blinis, tartellette o pane leggermente tostato, con una piccola quantità di crema fresca che accompagni senza coprire il gusto.' ), array( 'Abbinamenti essenziali', 'Assaggialo anche da solo; per un piatto più ricco, completa con uova o patate tiepide e aggiungi il caviale solo prima di servire.' ) ),
-		'luxureat'        => array( 'Idee da portare in tavola', array( 'Tartare e specialità di pesce', 'Condisci con misura e servi fresche: erbe delicate, agrumi e un filo d’olio lasciano spazio al sapore degli ingredienti.' ), array( 'Il tartufo a finitura', 'Aggiungi scaglie di tartufo o un condimento al tartufo a fine preparazione, su tartare, uova o primi piatti, per mantenerne il profumo.' ), array( 'Aperitivo gourmet', 'Componi un tagliere con piccoli assaggi, pane, olive e salumi; servi salse e condimenti a parte perché ciascuno possa dosarli.' ) ),
-		'marmellate'      => array( 'Idee da portare in tavola', array( 'Con pane e formaggi', 'Servi una piccola quantità su crostini con formaggi freschi o stagionati: la nota agrodolce completa il boccone.' ), array( 'In cucina', 'Usa la confit per accompagnare carni arrosto o aggiungila a fine cottura, così da conservarne consistenza e carattere.' ), array( 'Per l’aperitivo', 'Portala in tavola con un tagliere di salumi e formaggi, servendola a parte perché ogni ospite possa dosarla a piacere.' ) ),
-		'olio-al-tartufo' => array( 'Idee da portare in tavola', array( 'Insalate a finitura', 'Aggiungi poche gocce d’olio al tartufo all’insalata già condita, poi assaggia: il profumo deve accompagnare le verdure senza coprirle.' ), array( 'Con pomodoro e burrata', 'Versa l’olio solo prima di servire su pomodori, basilico e formaggio fresco. Parti da una dose leggera per mantenere l’equilibrio del piatto.' ), array( 'Pane e antipasti', 'Provalo su crostini o piccoli antipasti a fine preparazione; servi l’olio a parte per permettere a ciascuno di dosarlo.' ) ),
-		'pesto'           => array( 'Idee da portare in tavola', array( 'Scegli il pesto', 'La gamma comprende ricette verdi, rosse e al tartufo: scegli la referenza in base agli ingredienti del piatto e aggiungila senza cuocerla a lungo.' ), array( 'Con la pasta', 'Amalgama il pesto alla pasta fuori dal fuoco con poca acqua di cottura, fino a ottenere un condimento uniforme e cremoso.' ), array( 'Anche su crostini', 'Servi una piccola quantità su pane tostato o focaccia; le varianti rosse aggiungono colore e sapore anche agli antipasti.' ) ),
-		'salse-funghi'    => array( 'Idee da portare in tavola', array( 'Antipasti ai funghi', 'Scalda delicatamente la crema ai funghi e servila in piccole porzioni su crostini o accanto a verdure e formaggi freschi.' ), array( 'Con piatti caldi', 'Abbina la salsa a patate, polenta o secondi piatti; aggiungi poca acqua calda se desideri una consistenza più fluida.' ), array( 'Vellutate e risotti', 'Incorpora la crema ai funghi a fine cottura in un risotto o usane una piccola dose per arricchire una vellutata.' ) ),
-		'salse-tartufo'   => array( 'Idee da portare in tavola', array( 'Con pesce e verdure', 'Completa il piatto pronto con una piccola quantità di salsa al tartufo, senza coprire il sapore degli ingredienti più delicati.' ), array( 'Pasta al tartufo', 'Scalda la salsa dolcemente e amalgamala alla pasta con poca acqua di cottura; aggiungine ancora dopo l’assaggio, se serve.' ), array( 'Crostini per l’aperitivo', 'Spalma un velo di crema al tartufo sul pane tostato e abbina formaggio fresco o salumi, dosando la salsa con misura.' ) ),
-		'sughi'           => array( 'Idee da portare in tavola', array( 'Sugo al pomodoro', 'Scalda il sugo a fuoco dolce e usalo per condire pasta o gnocchi; completa il piatto con erbe fresche, se gradite.' ), array( 'Varianti più vivaci', 'Per le ricette piccanti, parti da una piccola quantità e assaggia prima di aggiungerne altra. Unisci poca acqua di cottura per legare il condimento alla pasta.' ), array( 'A tavola', 'Scegli la referenza secondo il piatto, dal pomodoro ai ragù; scalda solo la porzione necessaria e servi subito.' ) ),
-		'tin-caviar'      => array( 'Idee per la presentazione', array( 'Crostini al caviale', 'Dopo aver aperto la confezione di caviale, servilo fresco su pane appena tostato e lasciato intiepidire, con un velo di burro o crema delicata.' ), array( 'Piccoli assaggi', 'Distribuisci il caviale in piccole porzioni su blinis o tartellette e aggiungilo solo prima di portarle in tavola.' ), array( 'Pane e accompagnamenti', 'Abbina il caviale a pane scuro e burro senza scaldare le perle; segui sempre le indicazioni di conservazione della referenza confezionata.' ) ),
-		'truffleat'       => array( 'Idee da portare in tavola', array( 'Crostini al tartufo', 'Stendi una piccola quantità di salsa al tartufo sul pane tostato e completa il crostino poco prima di servirlo.' ), array( 'Tartare e tartufo', 'Per una tartare, usa scaglie o condimenti al tartufo con misura e aggiungili a fine preparazione, senza coprire il gusto della carne.' ), array( 'Con i secondi', 'Scalda dolcemente la salsa scelta e servine una piccola dose accanto a carne o verdure; assaggia prima di aggiungerne altra.' ) ),
-	);
-	$data = $copy[ $term->slug ] ?? $copy['salse-tartufo'];
-	if ( 'caviale-vegano' === $product_slug ) {
-		$data = array( 'Idee da portare in tavola', array( 'Crostini vegetali', 'Tosta il pane, aggiungi una crema vegetale delicata e completa con il caviale vegano appena prima di servire.' ), array( 'Insalata fresca', 'Prepara verdure croccanti e un condimento leggero; distribuisci il caviale vegano a finitura per mantenerne la consistenza.' ), array( 'Piccoli assaggi', 'Disponi il caviale vegano su cucchiaini da aperitivo con avocado o cetriolo e servi subito.' ) );
-	} elseif ( 'acciughe-sott-olio-100-gr' === $product_slug ) {
-		$data = array( 'Idee da portare in tavola', array( 'Crostini alle acciughe', 'Tosta il pane, lascialo intiepidire e completa con pomodoro, un filetto di acciuga e qualche foglia di prezzemolo.' ), array( 'Pasta saporita', 'Sciogli delicatamente un filetto di acciuga nell’olio con aglio; unisci la pasta e poca acqua di cottura.' ), array( 'Insalata mediterranea', 'Aggiungi i filetti di acciuga a pomodori, olive e verdure già condite, dosando il sale solo dopo l’assaggio.' ) );
-	} elseif ( in_array( $product_slug, array( 'affettatartufi-in-acciaio-inox', 'affettatartufo-in-polietilene-per-uso-alimentare' ), true ) ) {
-		$data = array( 'Idee per il servizio', array( 'Tagliatelle al tartufo', 'Prepara la pasta e aggiungi il tartufo a lamelle con l’affettatartufi sul piatto pronto, regolando lo spessore secondo il risultato desiderato.' ), array( 'Uova e tartufo', 'Completa le uova calde con lamelle sottili di tartufo appena prima di servire, seguendo le istruzioni dell’accessorio.' ), array( 'Crostini da aperitivo', 'Prepara crostini con una base delicata e aggiungi il tartufo affettato al momento, senza coprirne il profumo.' ) );
-	} elseif ( 'luxureat' === $term->slug && str_contains( $product_slug, 'caviale' ) ) {
-		$data = $copy['caviareat'];
-	} elseif ( 'luxureat' === $term->slug && str_contains( $product_slug, 'cioccolatini' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Fine pasto', 'Servi i cioccolatini a temperatura ambiente con un caffè espresso, seguendo le indicazioni di conservazione della confezione.' ), array( 'Piccola degustazione', 'Presenta un cioccolatino per ospite su un piattino e lascia che il gusto si esprima senza accompagnamenti invadenti.' ), array( 'Con frutta fresca', 'Accompagna i cioccolatini con piccoli frutti freschi serviti a parte per creare un contrasto di sapori.' ) );
-	} elseif ( 'luxureat' === $term->slug && str_contains( $product_slug, 'burger' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Burger con insalata', 'Cuoci il burger secondo le indicazioni della confezione e servilo con insalata fresca e pane appena tostato.' ), array( 'Con patate al forno', 'Prepara patate al forno come contorno; servi il burger caldo e aggiungi eventuali condimenti solo dopo l’assaggio.' ), array( 'Nel piatto', 'Abbina il burger a verdure grigliate e completa con un filo d’olio, rispettando sempre le istruzioni di cottura della referenza.' ) );
-	} elseif ( 'luxureat' === $term->slug && str_contains( $product_slug, 'tartare' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Tartare agli agrumi', 'Prepara la tartare secondo le istruzioni della referenza; completa con poco olio e scorza di agrume prima di servire.' ), array( 'Con erbe fresche', 'Aggiungi erbe delicate tritate finemente e mescola con misura per lasciare riconoscibile il sapore del pesce.' ), array( 'Piccoli assaggi', 'Distribuisci la tartare in piccole porzioni e servi con crostini o verdure croccanti, mantenendo il prodotto alla temperatura indicata.' ) );
-	} elseif ( in_array( $term->slug, array( 'luxureat', 'truffleat' ), true ) && str_contains( $product_slug, 'olio-' ) ) {
-		$data = $copy['olio-al-tartufo'];
-	} elseif ( 'truffleat' === $term->slug && str_contains( $product_slug, 'spray' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Su patate calde', 'Prepara le patate e applica lo spray al tartufo solo a fine cottura, seguendo le istruzioni della confezione.' ), array( 'Uova a finitura', 'Completa le uova pronte con una piccola quantità di aroma e assaggia prima di aggiungerne ancora.' ), array( 'Crostini', 'Aggiungi un tocco di spray a crostini con formaggio fresco poco prima di servirli.' ) );
-	} elseif ( 'truffleat' === $term->slug && str_contains( $product_slug, 'sale-' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Patate al forno', 'Completa le patate già cotte con poco sale al tartufo, assaggiando prima di aggiungerne altro.' ), array( 'Uova e verdure', 'Usa una piccola quantità di sale al tartufo sulle uova o sulle verdure appena servite.' ), array( 'Crostini', 'Prepara pane tostato con olio e aggiungi un pizzico di sale al tartufo a finitura.' ) );
-	} elseif ( 'luxureat' === $term->slug && ( str_contains( $product_slug, 'salsa-' ) || str_contains( $product_slug, 'maionese-' ) ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Con verdure', 'Servi una piccola quantità di salsa a parte con verdure cotte o crude, dosandola secondo il piatto.' ), array( 'Panino gourmet', 'Aggiungi un velo di condimento al panino già preparato e assaggia prima di completare.' ), array( 'Piccoli antipasti', 'Accompagna crostini o bocconi da aperitivo con la salsa servita separatamente.' ) );
-	} elseif ( 'truffleat' === $term->slug && str_contains( $product_slug, 'tagliatelle' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Tagliatelle al burro', 'Cuoci la pasta secondo la confezione e condiscila con poco burro e acqua di cottura; completa con tartufo a finitura.' ), array( 'Con funghi', 'Salta i funghi in padella, unisci le tagliatelle cotte e lega il condimento con poca acqua di cottura.' ), array( 'Pasta e parmigiano', 'Servi le tagliatelle calde con parmigiano grattugiato al momento, dosandolo per non coprire il profumo del tartufo.' ) );
-	} elseif ( 'truffleat' === $term->slug && str_contains( $product_slug, 'polenta' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Polenta cremosa', 'Prepara la polenta secondo la confezione, mescolando fino alla consistenza desiderata; servi calda con poco formaggio.' ), array( 'Con funghi', 'Accompagna la polenta al tartufo con funghi saltati e un filo d’olio, aggiunti solo al momento del servizio.' ), array( 'Crostini di polenta', 'Lascia rassodare la polenta, tagliala a fette e scaldala in padella; completa con un condimento delicato.' ) );
-	} elseif ( 'truffleat' === $term->slug && str_contains( $product_slug, 'riso' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Risotto al tartufo', 'Tosta il riso, aggiungi brodo caldo poco alla volta e manteca fuori dal fuoco, seguendo i tempi riportati sulla confezione.' ), array( 'Con funghi', 'Completa il risotto con funghi cotti a parte e aggiungili negli ultimi minuti per conservarne la consistenza.' ), array( 'Piccole porzioni', 'Servi il riso al tartufo in porzioni contenute e completa con parmigiano solo dopo l’assaggio.' ) );
-	} elseif ( 'truffleat' === $term->slug && str_contains( $product_slug, 'tartufo-intero' ) ) {
-		$data = array( 'Idee da portare in tavola', array( 'Pasta al tartufo', 'Completa la pasta calda con lamelle sottili di tartufo appena prima di servire, seguendo le indicazioni della referenza.' ), array( 'Uova e tartufo', 'Aggiungi il tartufo a fettine sulle uova pronte e servi subito per valorizzarne il profumo.' ), array( 'Crostini', 'Disponi le lamelle su pane tiepido con un velo di burro o formaggio delicato e porta subito in tavola.' ) );
-	}
-	$series_images = array(
-		'caviareat'  => array( '211115873_m.jpg', '206245340_m.jpg', '298347544_m.jpg' ),
-		'luxureat'   => array( 'luxureat-salmon-crostini.jpg', 'luxureat-tartare.jpg', 'luxureat-salmon-tartare.jpg' ),
-		'marmellate' => array( '34452330_m.jpg', '111613897_m.jpg', '32972926_m.jpg' ),
-		'olio-al-tartufo' => array( '183259666_m.jpg', '302161853_m.jpg', '39045492_m.jpg' ),
-		'pesto' => array( '166835018_m.jpg', '143312877_m.jpg', '182397301_m.jpg' ),
-		'salse-funghi' => array( '130394549_m.jpg', '298811785_m.jpg', '162740461_m.jpg' ),
-		'salse-tartufo' => array( '308823080_m.jpg', '322831973_m.jpg', '181619574_m.jpg' ),
-		'sughi' => array( '120055713_m.jpg', '48652897_m.jpg', '83068629_m.jpg' ),
-		'tin-caviar' => array( '315399848_m.jpg', '180091432_m.jpg', '316165762_m.jpg' ),
-		'truffleat' => array( 'truffleat-pasta.jpg', 'truffleat-plated.jpg', 'truffleat-risotto.jpg' ),
-	);
-	$images = isset( $series_images[ $term->slug ] )
-		? array_map( static fn( $file ) => get_theme_file_uri( 'assets/images/cooking-suggestions/' . $file ), $series_images[ $term->slug ] )
-		: ugolini_group_editorial_images( $term, 3 );
-	if ( in_array( $product_slug, array( 'caviale-vegano', 'acciughe-sott-olio-100-gr' ), true ) ) {
-		$images = array_slice( ugolini_group_product_editorial_media()['guide'], 0, 3 );
-	}
-	if ( 'caviale-vegano' === $product_slug ) {
-		$images = array_map( static fn( $file ) => content_url( 'uploads/2026/10/' . $file ), array( 'caviale-vegano-crostini.jpg', 'caviale-vegano-insalata.jpg', 'caviale-vegano-assaggi.jpg' ) );
-	}
-	if ( ! $images ) return '';
-	$html = '';
-	for ( $i = 1; $i <= 3; $i++ ) $html .= '<article><img src="' . esc_url( $images[ ( $i - 1 ) % count( $images ) ] ) . '" alt="' . esc_attr( $term->name ) . '" loading="lazy"><div><strong>' . esc_html( $data[ $i ][0] ) . '</strong><span>' . esc_html( $data[ $i ][1] ) . '</span></div></article>';
-	return '<section class="ugolini-cooking" aria-label="' . esc_attr( $data[0] ) . '"><div class="ugolini-cooking-grid">' . $html . '</div></section>';
+	return ugolini_wp_fragment( 'product-' . get_queried_object_id() . '-ugolini_group_cooking_suggestions_shortcode' );
 }
 add_shortcode( 'ugolini_cooking_suggestions', 'ugolini_group_cooking_suggestions_shortcode' );
 
@@ -2192,7 +1031,7 @@ function ugolini_group_related_products_shortcode() {
 	$title = $needs_extra ? 'Altre proposte' : 'Altre specialità ' . $term->name;
 	$grid = ugolini_group_live_product_grid( '', $ids, true );
 	$hero_path = 'assets/images/collection-heroes/' . ( $term instanceof WP_Term ? $term->slug : 'all' ) . '.jpg';
-	if ( ! file_exists( get_theme_file_path( $hero_path ) ) ) $hero_path = 'assets/images/collection-heroes/all.jpg';
+	if ( ! ugolini_wp_theme_media_exists( $hero_path ) ) $hero_path = 'assets/images/collection-heroes/all.jpg';
 	$banner = '<div class="ugolini-related-collection-banner" aria-hidden="true" style="--ugolini-related-hero:url(\'' . esc_url( get_theme_file_uri( $hero_path ) ) . '\')"></div>';
 	return $banner . '<section class="alignfull ugolini-section ugolini-related-products"><div class="ugolini-section-heading alignwide"><h2>' . esc_html( $title ) . '</h2><p class="ugolini-editorial-link"><a href="' . esc_url( home_url( '/products/' ) ) . '">Tutti i prodotti</a></p></div>' . $grid . '</section>';
 }
