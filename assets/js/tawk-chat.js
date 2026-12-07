@@ -70,7 +70,6 @@
 		positionFrame = 0;
 		const picker = document.querySelector('#gt_float_wrapper');
 		const pickerStyle = picker && getComputedStyle(picker);
-		if (pickerStyle?.display === 'none') return;
 		if (picker && picker !== observedPicker) {
 			pickerSize.disconnect();
 			pickerChanges.disconnect();
@@ -78,6 +77,7 @@
 			pickerChanges.observe(picker, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'style'] });
 			observedPicker = picker;
 		}
+		if (pickerStyle?.display === 'none') return;
 		const selected = picker?.querySelector('.gt-selected');
 		const options = picker?.querySelector('.gt_options');
 		const menu = options && getComputedStyle(options).display !== 'none' ? options.getBoundingClientRect() : null;
