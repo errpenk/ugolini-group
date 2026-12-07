@@ -137,7 +137,7 @@ function ugolini_wp_import_patterns() {
 	}
 	update_option( 'ugolini_wp_brand_profiles', ugolini_group_brand_profiles(), false );
 	update_option( 'ugolini_wp_brand_heroes', ugolini_brand_heroes(), false );
-	ugolini_wp_save_fragment( 'collection-editorial', 'Ugolini · Collection editorial', apply_filters( 'render_block', ugolini_group_collection_editorial_shortcode(), array( 'blockName' => 'core/html', 'attrs' => array() ) ) );
+	ugolini_wp_save_fragment( 'collection-editorial', 'Ugolini · Collection editorial', apply_filters( 'render_block', ugolini_group_collection_editorial_shortcode(), array( 'blockName' => 'core/html', 'attrs' => array() ), new WP_Block( array( 'blockName' => 'core/html', 'attrs' => array(), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ) ) );
 	foreach ( json_decode( file_get_contents( get_theme_file_path( 'data/events.json' ) ), true ) as $index => $event ) {
 		if ( isset( $event['kind'] ) || get_page_by_path( $event['id'], OBJECT, 'ugolini_event' ) ) continue;
 		$id = wp_insert_post( wp_slash( array( 'post_type' => 'ugolini_event', 'post_status' => 'publish', 'post_name' => $event['id'], 'post_title' => $event['detailTitle'] ?? $event['title'], 'post_content' => $event['detailHtml'] ?? '', 'post_excerpt' => $event['description'] ?? '', 'menu_order' => $index ) ), true );
