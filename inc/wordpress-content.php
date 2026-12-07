@@ -102,7 +102,7 @@ function ugolini_wp_events() {
 		if ( ! is_array( $event ) ) continue;
 		$event['id'] = $post->post_name;
 		$event['title'] = $post->post_title;
-		$event['detailTitle'] = $post->post_title;
+		$event['detailTitle'] = $event['detailTitle'] ?? $post->post_title;
 		$event['detailHtml'] = $post->post_content;
 		$event['description'] = $post->post_excerpt;
 		$event['imageUrl'] = get_the_post_thumbnail_url( $post, 'full' ) ?: ( $event['imageUrl'] ?? '' );
@@ -114,13 +114,13 @@ add_action( 'add_meta_boxes_ugolini_event', static function () {
 	add_meta_box( 'ugolini-event-fields', 'Dati evento', static function ( $post ) {
 		wp_nonce_field( 'ugolini_event_fields', 'ugolini_event_nonce' );
 		$event = get_post_meta( $post->ID, '_ugolini_event', true );
-		foreach ( array( 'startDate' => 'Data inizio', 'endDate' => 'Data fine', 'location' => 'Luogo', 'lead' => 'Introduzione', 'highlight' => 'In evidenza', 'detailMeta' => 'Dettagli data e luogo', 'galleryId' => 'ID galleria' ) as $key => $label ) echo '<p><label>' . esc_html( $label ) . '<br><input class="widefat" name="ugolini_event[' . esc_attr( $key ) . ']" value="' . esc_attr( $event[ $key ] ?? '' ) . '"' . ( str_ends_with( $key, 'Date' ) ? ' type="date"' : '' ) . '></label></p>';
+		foreach ( array( 'startDate' => 'Data inizio', 'endDate' => 'Data fine', 'location' => 'Luogo', 'lead' => 'Introduzione', 'highlight' => 'In evidenza', 'detailMeta' => 'Dettagli data e luogo', 'detailTitle' => 'Titolo dettaglio', 'galleryId' => 'ID galleria' ) as $key => $label ) echo '<p><label>' . esc_html( $label ) . '<br><input class="widefat" name="ugolini_event[' . esc_attr( $key ) . ']" value="' . esc_attr( $event[ $key ] ?? '' ) . '"' . ( str_ends_with( $key, 'Date' ) ? ' type="date"' : '' ) . '></label></p>';
 	}, 'ugolini_event', 'normal' );
 } );
 add_action( 'save_post_ugolini_event', static function ( $id ) {
 	if ( ! current_user_can( 'edit_post', $id ) || ! isset( $_POST['ugolini_event_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ugolini_event_nonce'] ) ), 'ugolini_event_fields' ) || wp_is_post_revision( $id ) ) return;
 	$event = get_post_meta( $id, '_ugolini_event', true ) ?: array();
-	foreach ( array( 'startDate', 'endDate', 'location', 'lead', 'highlight', 'detailMeta', 'galleryId' ) as $key ) $event[ $key ] = sanitize_text_field( wp_unslash( $_POST['ugolini_event'][ $key ] ?? '' ) );
+	foreach ( array( 'startDate', 'endDate', 'location', 'lead', 'highlight', 'detailMeta', 'detailTitle', 'galleryId' ) as $key ) $event[ $key ] = sanitize_text_field( wp_unslash( $_POST['ugolini_event'][ $key ] ?? '' ) );
 	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['startDate'] ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['endDate'] ) || $event['endDate'] < $event['startDate'] ) return;
 	update_post_meta( $id, '_ugolini_event', $event );
 } );
@@ -140,7 +140,7 @@ function ugolini_wp_import_patterns() {
 	ugolini_wp_save_fragment( 'collection-editorial', 'Ugolini · Collection editorial', apply_filters( 'render_block', ugolini_group_collection_editorial_shortcode(), array( 'blockName' => 'core/html', 'attrs' => array() ), new WP_Block( array( 'blockName' => 'core/html', 'attrs' => array(), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ) ) );
 	foreach ( json_decode( file_get_contents( get_theme_file_path( 'data/events.json' ) ), true ) as $index => $event ) {
 		if ( isset( $event['kind'] ) || get_page_by_path( $event['id'], OBJECT, 'ugolini_event' ) ) continue;
-		$id = wp_insert_post( wp_slash( array( 'post_type' => 'ugolini_event', 'post_status' => 'publish', 'post_name' => $event['id'], 'post_title' => $event['detailTitle'] ?? $event['title'], 'post_content' => $event['detailHtml'] ?? '', 'post_excerpt' => $event['description'] ?? '', 'menu_order' => $index ) ), true );
+		$id = wp_insert_post( wp_slash( array( 'post_type' => 'ugolini_event', 'post_status' => 'publish', 'post_name' => $event['id'], 'post_title' => $event['title'], 'post_content' => $event['detailHtml'] ?? '', 'post_excerpt' => $event['description'] ?? '', 'menu_order' => $index ) ), true );
 		if ( is_wp_error( $id ) ) throw new RuntimeException( $id->get_error_message() );
 		$event['imageUrl'] = ugolini_group_event_image_url( $event );
 		update_post_meta( $id, '_ugolini_event', wp_slash( $event ) );
