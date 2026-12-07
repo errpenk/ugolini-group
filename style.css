@@ -316,7 +316,7 @@ body.admin-bar .ugolini-home-first-screen { min-height: calc(100dvh - var(--ugol
 .ugolini-event-slide { display: grid; grid-template-columns: minmax(300px, 0.92fr) minmax(0px, 1.08fr); gap: clamp(2rem, 5vw, 5.5rem); align-items: center; animation: ugolini-event-in 320ms var(--ugolini-motion-ease); }
 .ugolini-event-slides > .ugolini-event-slide { grid-area: 1 / 1; }
 .ugolini-event-slide[hidden] { display: grid; visibility: hidden; pointer-events: none; animation: auto ease 0s 1 normal none running none; }
-@keyframes ugolini-event-in { 
+@keyframes ugolini-event-in {
   0% { opacity: 0; }
   100% { opacity: 1; }
 }
@@ -1979,7 +1979,7 @@ main .ugolini-contact-commercial h3 { font-family: var(--wp--preset--font-family
 .ugolini-chat__status[hidden] { display: none; }
 .ugolini-chat__status.is-error .ugolini-chat__spinner { display: none; }
 .ugolini-chat__spinner { width: 24px; height: 24px; flex: 0 0 auto; border-width: 3px; border-style: solid; border-color: rgb(120, 31, 37) rgba(120, 31, 37, 0.2) rgba(120, 31, 37, 0.2); border-image: none; border-radius: 50%; animation: 0.8s linear 0s infinite normal none running ugolini-chat-spin; }
-@keyframes ugolini-chat-spin { 
+@keyframes ugolini-chat-spin {
   100% { transform: rotate(1turn); }
 }
 @media (max-width: 480px) {

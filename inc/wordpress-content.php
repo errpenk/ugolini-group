@@ -17,7 +17,7 @@ function ugolini_wp_save_fragment( $key, $title, $content ) {
 	$ids[ $key ] = $id;
 	update_option( 'ugolini_wp_fragments', $ids, false );
 }
-function ugolini_wp_media_urls() {
+function ugolini_content_media_urls() {
 	static $urls = null;
 	if ( null !== $urls ) return $urls;
 	$urls = array();
@@ -31,7 +31,7 @@ function ugolini_wp_media_urls() {
 	return $urls;
 }
 function ugolini_wp_media_markup( $html ) {
-	$urls = ugolini_wp_media_urls();
+	$urls = ugolini_content_media_urls();
 	// Replace absolute URLs first so relative keys cannot leave an extra hostname.
 	$absolute = array_filter( $urls, static fn( $key ) => str_starts_with( $key, 'http' ), ARRAY_FILTER_USE_KEY );
 	foreach ( $absolute as $source => $target ) $absolute[ str_replace( '/', '\\/', $source ) ] = str_replace( '/', '\\/', $target );
@@ -65,7 +65,7 @@ add_filter( 'style_loader_src', static function ( $url ) {
 }, PHP_INT_MAX );
 add_action( 'wp_enqueue_scripts', static function () {
 	if ( ! ugolini_wp_content_ready() || ugolini_wp_protected_product() ) return;
-	wp_add_inline_script( 'ugolini-group-interactions', 'window.ugoliniContentMedia=' . wp_json_encode( ugolini_wp_media_urls(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	wp_add_inline_script( 'ugolini-group-interactions', 'window.ugoliniContentMedia=' . wp_json_encode( ugolini_content_media_urls(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 }, 101 );
 
 // Register the saved content under the original pattern slugs, keeping existing page references valid.
@@ -223,7 +223,7 @@ function ugolini_wp_import_remote( $source ) {
 }
 
 function ugolini_wp_finish_import() {
-	$urls = ugolini_wp_media_urls();
+	$urls = ugolini_content_media_urls();
 	foreach ( get_posts( array( 'post_type' => array( 'post', 'page', 'ugolini_news', 'sc_product', 'ugolini_event', 'wp_block', 'wp_template_part' ), 'post_status' => array( 'publish', 'draft', 'private' ), 'posts_per_page' => -1 ) ) as $post ) {
 		if ( ugolini_wp_protected_product( $post->ID ) || in_array( $post->post_name, array( 'checkout', 'customer-dashboard', 'saved-items', 'cart', 'order-confirmation' ), true ) ) continue;
 		$content = ugolini_wp_media_markup( $post->post_content );
