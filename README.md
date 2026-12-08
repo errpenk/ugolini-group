@@ -34,3 +34,10 @@ Validation:
 
 The obsolete source-snapshot regression suite depended on the removed import datasets
 and already failed against the pre-migration live theme; it was retired with those inputs.
+
+## Local tawk synchronization
+
+The Mac background updater and migration installer are in [automation/tawk-sync](automation/tawk-sync/README.md).
+On a new Mac, install the prerequisites, run `automation/tawk-sync/安装并开启自动同步.command`,
+and sign in to the existing tawk account once. The installer verifies synchronization and enables launchd.
+Cloning this repository alone does not start a background job. Login profiles and captured website data stay local.

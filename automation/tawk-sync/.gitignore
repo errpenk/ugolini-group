@@ -1,0 +1,13 @@
+node_modules/
+__pycache__/
+*.pyc
+chrome-profile/
+outputs/
+verification/
+*.log
+*.lock.tmp
+worker.lock
+config.json
+status.json
+verification.json
+upload-verified.json
