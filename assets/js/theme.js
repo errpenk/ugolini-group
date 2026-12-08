@@ -560,6 +560,7 @@ for (const story of document.querySelectorAll('[data-service-story]')) {
 
 const ugoliniCurrentPath = location.pathname.replace(/\/(?:index\.html)?$/, '') || '/';
 const ugoliniClosePageSubmenus = except => {
+	if (innerWidth < 768) return;
 	for (const submenu of document.querySelectorAll('.ugolini-page-submenu.is-open')) {
 		if (submenu === except) continue;
 		submenu.classList.remove('is-open');
@@ -676,8 +677,10 @@ document.addEventListener('click', event => {
 	const submenu = toggle.nextElementSibling;
 	if (!list || !submenu?.classList.contains('ugolini-page-submenu')) return;
 	const open = !submenu.classList.contains('is-open');
-	for (const sibling of list.querySelectorAll('.ugolini-page-submenu.is-open')) sibling.classList.remove('is-open');
-	for (const button of list.querySelectorAll('.ugolini-submenu-toggle[aria-expanded="true"]')) button.setAttribute('aria-expanded', 'false');
+	if (innerWidth >= 768) {
+		for (const sibling of list.querySelectorAll('.ugolini-page-submenu.is-open')) sibling.classList.remove('is-open');
+		for (const button of list.querySelectorAll('.ugolini-submenu-toggle[aria-expanded="true"]')) button.setAttribute('aria-expanded', 'false');
+	}
 	submenu.classList.toggle('is-open', open);
 	toggle.setAttribute('aria-expanded', String(open));
 });

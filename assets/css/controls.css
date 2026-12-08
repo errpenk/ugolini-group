@@ -40,6 +40,7 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 .ugolini-filter-empty p { margin: 0 0 1.5rem; }
 .ugolini-filter-chips[hidden], .ugolini-filter-empty[hidden], .ugolini-filter-error[hidden] { display: none; }
 @media (max-width: 767px) {
+	.ugolini-primary-navigation .ugolini-menu-group-label { margin-top: 1.25rem; padding-block: .65rem; border-bottom: 1px solid var(--wp--preset--color--border); color: var(--wp--preset--color--brand); font-family: var(--wp--preset--font-family--interface); font-size: .9rem; font-weight: 700; }
 	.preview-filter-dialog { width: 100%; height: min(85dvh, 760px); margin: auto 0 0; border-radius: 18px 18px 0 0; }
 }
 /* Touch browsers need a section-sized background rather than a fixed viewport layer. */
