@@ -899,6 +899,7 @@ for (const menu of document.querySelectorAll('.ugolini-primary-navigation .wp-bl
 		document.documentElement.style.setProperty('--ugolini-header-bottom', `${bottom}px`);
 		document.documentElement.style.setProperty('--ugolini-site-header-bottom', `${Math.max(0, header.querySelector('.ugolini-site-header')?.getBoundingClientRect().bottom ?? bottom)}px`);
 	};
+	new ResizeObserver(update).observe(header);
 	addEventListener('scroll', update, { passive: true });
 	addEventListener('resize', update, { passive: true });
 	update();
