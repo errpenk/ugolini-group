@@ -3,7 +3,7 @@ Theme Name: Ugolini Group
 Theme URI: https://ugolinigroup.com/
 Author: Ugolini Group
 Description: A purpose-built block theme for the Ugolini Group SureCart store.
-Version: 6.67.1
+Version: 6.67.2
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: ugolini-group
@@ -1334,7 +1334,8 @@ body.page-id-559 .ugolini-legal-band { background-image: url("https://ugolinigro
 .ugolini-product-columns > .wp-block-column { width: auto !important; flex-basis: auto !important; }
 .ugolini-product-gallery { padding-left: 88px; overflow: visible !important; }
 @media (min-width: 768px) {
-  .ugolini-product-gallery { top: calc(var(--ugolini-header-height) + 1rem); height: calc(100svh - var(--ugolini-header-height) - 2rem); display: flex; flex-direction: column; justify-content: center; margin-top: -1.5rem !important; }
+  .ugolini-product-gallery { top: calc(var(--ugolini-site-header-bottom, var(--ugolini-header-height)) + 1rem); height: calc(100svh - var(--ugolini-site-header-bottom, var(--ugolini-header-height)) - 2rem); display: flex; flex-direction: column; justify-content: center; margin-top: -1.75rem !important; }
+	.ugolini-product-gallery .sc-lightbox-container { display: flex; align-items: center; justify-content: center; }
 }
 .ugolini-product-gallery > :is(.sc-image-slider, figure) { flex-shrink: 0; }
 .ugolini-product-gallery .sc-image-slider { position: relative; width: 100%; min-width: 0px; max-width: 100%; }

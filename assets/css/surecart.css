@@ -62,7 +62,8 @@
 .ugolini-product-columns > .wp-block-column { width: auto !important; flex-basis: auto !important; }
 .ugolini-product-gallery { padding-left: 88px; overflow: visible !important; }
 @media (min-width: 768px) {
-	.ugolini-product-gallery { top: calc(var(--ugolini-header-height) + 1rem); height: calc(100svh - var(--ugolini-header-height) - 2rem); display: flex; flex-direction: column; justify-content: center; margin-top: -1.5rem !important; }
+	.ugolini-product-gallery { top: calc(var(--ugolini-site-header-bottom, var(--ugolini-header-height)) + 1rem); height: calc(100svh - var(--ugolini-site-header-bottom, var(--ugolini-header-height)) - 2rem); display: flex; flex-direction: column; justify-content: center; margin-top: -1.75rem !important; }
+	.ugolini-product-gallery .sc-lightbox-container { display: flex; align-items: center; justify-content: center; }
 }
 .ugolini-product-gallery > :is(.sc-image-slider, figure) { flex-shrink: 0; }
 .ugolini-product-gallery .sc-image-slider { position: relative; width: 100%; min-width: 0; max-width: 100%; }
