@@ -110,6 +110,16 @@ function ugolini_group_blog_card_excerpt( $excerpt, $post ) {
 }
 add_filter( 'get_the_excerpt', 'ugolini_group_blog_card_excerpt', 10, 2 );
 
+/** Native product galleries contribute their controls to WordPress auto-excerpts. */
+function ugolini_group_clean_gallery_excerpt( $excerpt, $post ) {
+	if ( ! $post instanceof WP_Post || ! str_contains( $post->post_content, 'data-gallery-count' ) ) {
+		return $excerpt;
+	}
+
+	return preg_replace( '/^\s*←\s*→\s*\d+\s*\/\s*\d+\s*/u', '', $excerpt );
+}
+add_filter( 'get_the_excerpt', 'ugolini_group_clean_gallery_excerpt', 20, 2 );
+
 /** Force card blocks to use a real three-line article preview, not imported stubs. */
 function ugolini_group_render_blog_excerpt( $block_content, $block ) {
 	if ( is_admin() || ! preg_match( '/href=["\']([^"\']+)["\']/', $block_content, $match ) ) {

@@ -25,6 +25,15 @@ function get_queried_object() { return (object) array( 'slug' => 'pesto' ); }
 function check( $ok, $why ) { if ( ! $ok ) throw new RuntimeException( $why ); }
 require __DIR__ . '/../inc/wordpress-content.php';
 require __DIR__ . '/../functions.php';
+class WP_Post {
+ public function __construct( public string $post_content ) {}
+}
+$gallery_post = new WP_Post( '<button data-gallery-prev>←</button><button data-gallery-next>→</button><span data-gallery-count>1 / 8</span>' );
+check( ugolini_group_clean_gallery_excerpt( '←→1 / 8 Product preview', $gallery_post ) === 'Product preview', 'Search previews omit native gallery controls.' );
+check( ugolini_group_clean_gallery_excerpt( " ← → 12 / 18\nProduct preview", $gallery_post ) === 'Product preview', 'Gallery counters support whitespace and multiple digits.' );
+check( ugolini_group_clean_gallery_excerpt( 'Product preview with 1 / 8 and ←→', $gallery_post ) === 'Product preview with 1 / 8 and ←→', 'Preserve fractions and arrows in editorial text.' );
+check( ugolini_group_clean_gallery_excerpt( '←→1 / 8 Editorial text', new WP_Post( 'Ordinary page' ) ) === '←→1 / 8 Editorial text', 'Do not clean text from pages without gallery controls.' );
+check( str_contains( $gallery_post->post_content, '<span data-gallery-count>1 / 8</span>' ), 'Excerpt cleanup never changes the saved gallery.' );
 $source = 'https://example.test/wp-content/themes/ugolini-group/assets/images/hero.jpg';
 $target = 'https://example.test/wp-content/uploads/hero.jpg';
 check( ugolini_wp_media_markup( '<img src="' . $source . '?v=1">' ) === '<img src="' . $target . '?v=1">', 'Absolute media URLs preserve queries and avoid doubled hostnames.' );
