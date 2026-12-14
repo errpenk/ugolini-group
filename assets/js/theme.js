@@ -407,8 +407,11 @@ function ugoliniCaseOptions(shell) {
 		const count = Number(/^\d+/.exec(pack)?.[0]);
 		const amount = variant.amount ?? context.selectedPrice.amount;
 		const choice = [...select.options].find(o => o.value === size);
+		const grams = /^(\d+)\s*(?:g|gr|gramm[oi])$/i.exec(size);
+		const weight = grams && Number(grams[1]);
+		const caption = weight ? (weight % 1000 ? weight + ' g' : weight / 1000 + ' kg') : size;
 		const available = (variant.has_unlimited_stock ?? context.product.has_unlimited_stock) || variant.available_stock > 0;
-		return {pack, size, choice, count, amount, available, pill: counts.get(pack)};
+		return {pack, size, caption, choice, count, amount, available, pill: counts.get(pack)};
 	});
 	// Never infer a pairing from the cross-product of the two axes.
 	if (!rows.length || rows.some(r => !r.count || !r.choice || !r.pill || !Number.isInteger(r.amount)) ||
@@ -469,7 +472,7 @@ function ugoliniCaseOptions(shell) {
 	for (const row of rows) {
 		const button = document.createElement('button');
 		button.type = 'button';
-		button.textContent = row.size;
+		button.textContent = row.caption;
 		if (!row.available) {
 			button.classList.add('is-sold-out');
 			button.setAttribute('aria-description', context.outOfStockText);
@@ -485,7 +488,7 @@ function ugoliniCaseOptions(shell) {
 		});
 		tr.insertCell().append(link);
 		for (const value of [row.count, money(row.amount), money(row.amount / row.count)]) tr.insertCell().textContent = value;
-		firstSize.add(new Option(row.size + ' · ' + row.pack, row.size));
+		firstSize.add(new Option(row.caption + ' · ' + row.pack, row.size));
 		Object.assign(row, {button, tr});
 	}
 	const params = new URLSearchParams(location.search);

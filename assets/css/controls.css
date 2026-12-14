@@ -94,8 +94,8 @@ body:has(.ug-case-inquiry) .ugolini-sticky-product,
 .ug-case { display: grid; gap: .85rem; }
 .ug-case-heading, .ug-case-destination, .ug-case-summary > div { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 .ug-case a, .ug-case-form a, .ug-case-prices button { text-decoration: underline; text-underline-offset: .22em; }
-.ug-case-sizes { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,7.1rem),1fr)); gap: .5rem; }
-.ug-case-sizes button, .ug-case-prices button { background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; padding: .5rem .3rem; border: 1px solid var(--wp--preset--color--border); border-radius: .55rem; }
+.ug-case-sizes { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .5rem; }
+.ug-case-sizes button, .ug-case-prices button { min-width: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; padding: .5rem .3rem; border: 1px solid var(--wp--preset--color--border); border-radius: .55rem; }
 .ug-case-sizes button:hover, .ug-case-sizes button:focus-visible { border-color: currentColor; }
 .ug-case-sizes button[aria-pressed=true] { color: white; background: var(--wp--preset--color--text); border-color: transparent; }
 .ug-case-sizes button.is-sold-out, .ug-case-prices button.is-sold-out { color: #777; background: linear-gradient(to bottom right, transparent 49%, #ccc 50%, transparent 51%); }
@@ -121,6 +121,10 @@ body:has(.ug-case-inquiry) .ugolini-sticky-product,
 .ug-case-form label.ug-case-privacy { display: flex; gap: .65rem; align-items: flex-start; font-size: .88rem; font-weight: 400; }
 .ug-case-form input[type=checkbox] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 0; margin: .1rem 0; flex-shrink: 0; }
 .ug-case-ready .ugolini-form-status { margin-top: 0; }
+@media (max-width: 767px) {
+	body:has(.ug-case-ready) .ugolini-sticky-product__details { display: flex; justify-content: center; align-items: baseline; gap: .6rem; }
+	body:has(.ug-case-ready) .ugolini-sticky-product__price { display: block; flex-shrink: 0; margin: 0; font-size: .78rem; }
+}
 @media (max-width: 600px) {
 	.ug-case-quote .ug-case-form { grid-template-columns: minmax(0,1fr); }
 	.ug-case-prices table { font-size: clamp(.72rem,3.2vw,.9rem); }
