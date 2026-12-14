@@ -386,6 +386,177 @@ for (const gallery of document.querySelectorAll('.ugolini-product-gallery .sc-im
 	update();
 }
 
+// A product can opt into a single size picker in its WordPress details.
+// Keep SureCart's native controls in the DOM: it owns the price, URL and cart.
+function ugoliniCaseOptions(shell) {
+	const panel = shell.querySelector('[data-case-selector]');
+	const page = shell.querySelector('.wp-block-surecart-product-page');
+	const summary = page?.querySelector('.ugolini-product-summary');
+	if (!panel || !summary) return;
+	const context = JSON.parse(page.dataset.wpContext);
+	const groups = summary.querySelectorAll('.wp-block-surecart-product-variant-pills');
+	const select = groups[1]?.querySelector('select');
+	const quantity = summary.querySelector('.sc-quantity-selector__control');
+	const table = shell.querySelector('.ug-case-prices');
+	const quote = shell.querySelector('.ug-case-quote');
+	if (!select || !quantity || !table || !quote) return;
+	const option = node => JSON.parse(node.dataset.wpContext);
+	const counts = new Map([...groups[0].querySelectorAll('[role=radio]')].map(node => [option(node).option_value, node]));
+	const rows = context.variants.map(variant => {
+		const {option_1: pack, option_2: size} = variant;
+		const count = Number(/^\d+/.exec(pack)?.[0]);
+		const amount = variant.amount ?? context.selectedPrice.amount;
+		const choice = [...select.options].find(o => o.value === size);
+		const available = (variant.has_unlimited_stock ?? context.product.has_unlimited_stock) || variant.available_stock > 0;
+		return {pack, size, choice, count, amount, available, pill: counts.get(pack)};
+	});
+	// Never infer a pairing from the cross-product of the two axes.
+	if (!rows.length || rows.some(r => !r.count || !r.choice || !r.pill || !Number.isInteger(r.amount)) ||
+		new Set(rows.map(r => r.size)).size !== rows.length) return;
+	rows.sort((a,b) => Number(b.available) - Number(a.available) || a.choice.index - b.choice.index);
+	const number = new Intl.NumberFormat(document.documentElement.lang, {style: 'currency', currency: context.selectedPrice.currency});
+	const money = cents => number.format(cents / 100);
+	const region = panel.querySelector('[data-case-region]');
+	const total = panel.querySelector('[data-case-total]');
+	const form = quote.querySelector('form');
+	const line = form.querySelector('.ug-case-line');
+	const firstSize = line.querySelector('select');
+	const country = form.elements['Paese / Regione'];
+	const add = form.querySelector('[data-quote-add]');
+	const title = summary.querySelector('h1').textContent.trim();
+	const hint = summary.querySelector('.ugolini-summary-detail p');
+	const info = shell.querySelector('[data-case-info]');
+	if (hint && info) hint.textContent = info.textContent;
+	const quantityLabel = panel.querySelector('[data-case-quantity]').textContent;
+	quantity.labels[0].textContent = quantityLabel;
+	quantity.setAttribute('aria-label', quantityLabel);
+	const label = panel.querySelector('[data-case-price-label]');
+	summary.querySelector('.ugolini-product-price').append(label);
+	label.hidden = false;
+	let current;
+	function totals() {
+		const n = Math.max(1, Math.trunc(Number(quantity.value)) || 1);
+		total.textContent = n * current.count + ' ' + total.dataset.caseUnits + ' · ' + money(n * current.amount);
+		line.querySelector('[data-quote-qty]').value = n;
+	}
+	function destination() {
+		const area = region.options[region.selectedIndex];
+		panel.querySelector('[data-case-warehouse]').textContent = area.dataset.warehouse;
+		const inquiry = area.hasAttribute('data-quote-only');
+		shell.classList.toggle('ug-case-inquiry', inquiry);
+		panel.querySelector('[data-case-notice]').hidden = !inquiry;
+		country.value = area.value === area.textContent ? area.value : '';
+	}
+	function choose(row) {
+		// Commit both values synchronously before the browser paints the result.
+		if (row.pill.getAttribute('aria-checked') !== 'true') row.pill.click();
+		select.value = row.size;
+		select.dispatchEvent(new Event('change', {bubbles:true}));
+		current = row;
+		page.classList.toggle('is-stock-preview', !row.available);
+		for (const r of rows) {
+			r.button.setAttribute('aria-pressed', String(row === r));
+			r.tr.classList.toggle('is-selected', row === r);
+		}
+		panel.querySelector('[data-case-count]').textContent = row.count;
+		panel.querySelector('[data-case-unit]').textContent = money(row.amount / row.count);
+		const duplicate = [...form.querySelectorAll('[data-quote-size]')].find(field => field !== firstSize && field.value === row.size);
+		if (duplicate) duplicate.value = firstSize.value;
+		firstSize.value = row.size;
+		syncLines();
+		totals();
+	}
+	for (const row of rows) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.textContent = row.size;
+		if (!row.available) {
+			button.classList.add('is-sold-out');
+			button.setAttribute('aria-description', context.outOfStockText);
+		}
+		button.addEventListener('click', () => choose(row));
+		panel.querySelector('.ug-case-sizes').append(button);
+		const tr = table.querySelector('tbody').insertRow();
+		const link = button.cloneNode(true);
+		link.addEventListener('click', () => {
+			choose(row);
+			button.focus({preventScroll:true});
+			panel.scrollIntoView({block:'center'});
+		});
+		tr.insertCell().append(link);
+		for (const value of [row.count, money(row.amount), money(row.amount / row.count)]) tr.insertCell().textContent = value;
+		firstSize.add(new Option(row.size + ' · ' + row.pack, row.size));
+		Object.assign(row, {button, tr});
+	}
+	const params = new URLSearchParams(location.search);
+	const requested = rows.find(r => {
+		const attr = option(r.choice);
+		return params.get((context.urlPrefix || '') + attr.option_name_slug) === attr.option_value_slug;
+	});
+	const preferred = rows.find(r => r.available && r.size === panel.dataset.caseDefault);
+	groups[0].before(panel);
+	choose(requested || preferred || rows[0]);
+	destination();
+	region.addEventListener('change', destination);
+	const stepper = quantity.closest('.sc-quantity-selector');
+	for (const event of ['click', 'keydown', 'input', 'change']) {
+		stepper.addEventListener(event, () => requestAnimationFrame(totals));
+	}
+	// The existing WordPress contact form saves Messaggio and the contact fields.
+	// Serialize the selected formats before the site's own submit listener runs.
+	function syncLines() {
+		const lines = [...form.querySelectorAll('.ug-case-line')];
+		add.hidden = lines.length >= rows.length;
+		const selected = lines.map(l => l.querySelector('select').value);
+		for (const l of lines) {
+			const field = l.querySelector('select');
+			for (const opt of field.options) opt.disabled = opt.value !== field.value && selected.includes(opt.value);
+		}
+	}
+	add.addEventListener('click', () => {
+		const copy = line.cloneNode(true);
+		const field = copy.querySelector('select');
+		const free = [...firstSize.options].find(o => o.value !== firstSize.value && !o.disabled);
+		if (!free) return;
+		field.value = free.value;
+		copy.querySelector('input').value = 1;
+		copy.querySelector('button').hidden = false;
+		add.before(copy);
+		syncLines();
+		field.focus();
+	});
+	form.addEventListener('click', event => {
+		const remove = event.target.closest('[data-quote-remove]');
+		if (remove) {
+			remove.closest('.ug-case-line').remove();
+			syncLines();
+		}
+	});
+	form.addEventListener('change', event => {
+		if (event.target.matches('[data-quote-size]')) syncLines();
+	});
+	form.addEventListener('submit', () => {
+		const order = [...form.querySelectorAll('.ug-case-line')].map(l =>
+			l.querySelector('select').selectedOptions[0].textContent + ' · ' + quantityLabel + ' ' + l.querySelector('input').value);
+		form.elements.Messaggio.value = [title, ...order, form.querySelector('[data-quote-note]').value].join('\n');
+	}, true);
+	form.addEventListener('reset', () => requestAnimationFrame(() => {
+		for (const extra of form.querySelectorAll('.ug-case-line')) if (extra !== line) extra.remove();
+		firstSize.value = current.size;
+		syncLines();
+		destination();
+		totals();
+	}));
+	const reveal = (trigger, target) => trigger.addEventListener('click', () => {
+		target.closest('details').open = true;
+	});
+	reveal(panel.querySelector('[data-case-request]'), quote);
+	reveal(panel.querySelector('.ug-case-heading a'), table);
+	table.hidden = panel.hidden = quote.hidden = false;
+	shell.querySelector('[data-case-list]')?.setAttribute('hidden', '');
+	shell.classList.add('ug-case-ready');
+}
+
 // Keep keyboard and visual order together. Let SureCart perform the selection
 // so price, availability, URL and the submitted variant stay in sync.
 function ugoliniVariantOptions(wrapper) {
@@ -437,8 +608,12 @@ function ugoliniVariantOptions(wrapper) {
 }
 
 function ugoliniInitOptions() {
+	for (const panel of document.querySelectorAll('[data-case-selector]')) {
+		const shell = panel.closest('.ugolini-surecart-product-shell');
+		if (shell) ugoliniCaseOptions(shell);
+	}
 	for (const wrapper of document.querySelectorAll('.wp-block-surecart-product-variant-pills .sc-pill-option__wrapper')) {
-		ugoliniVariantOptions(wrapper);
+		if (!wrapper.closest('.ug-case-ready')) ugoliniVariantOptions(wrapper);
 	}
 }
 if (document.readyState === 'complete') ugoliniInitOptions();
