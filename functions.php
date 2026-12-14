@@ -346,7 +346,9 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 			$html .= '<span class="ugolini-related-overlay" aria-hidden="true"><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( $description ?: 'Scopri il prodotto' ) . '</span></span>';
 		}
 		$html .= '</a>';
-		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . esc_html( 651 === $post->ID ? 'Prezzo su Amazon' : $price_label ) . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
+		$display_price = esc_html( 651 === $post->ID ? 'Prezzo su Amazon' : $price_label );
+		if ( null === $price ) $display_price = '<span class="ug-stock-badge">' . $display_price . '</span>';
+		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . $display_price . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
 	}
 	return '<div class="preview-product-grid">' . $html . '</div>';
 }

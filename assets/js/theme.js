@@ -386,6 +386,15 @@ for (const gallery of document.querySelectorAll('.ugolini-product-gallery .sc-im
 	update();
 }
 
+// Sort comparable quantities only. Stock affects the initial selection, never position.
+function ugoliniSizeOrder(labels) {
+	const measures = labels.map(label => /^(\d+(?:[.,]\d+)?)\s*(g|gr|gramm[oi]|kg|ml|cl|l|pz)$/i.exec(label?.trim()));
+	const units = { g: 1, gr: 1, grammo: 1, grammi: 1, kg: 1000, ml: 1, cl: 10, l: 1000, pz: 1 };
+	const dimension = unit => /l$/i.test(unit) ? 'volume' : /^pz$/i.test(unit) ? 'count' : 'weight';
+	if (!measures.every(q => q && dimension(q[2]) === dimension(measures[0][2]))) return null;
+	return measures.map(q => Number(q[1].replace(',', '.')) * units[q[2].toLowerCase()]);
+}
+
 // A product can opt into a single size picker in its WordPress details.
 // Keep SureCart's native controls in the DOM: it owns the price, URL and cart.
 function ugoliniCaseOptions(shell) {
@@ -416,7 +425,9 @@ function ugoliniCaseOptions(shell) {
 	// Never infer a pairing from the cross-product of the two axes.
 	if (!rows.length || rows.some(r => !r.count || !r.choice || !r.pill || !Number.isInteger(r.amount)) ||
 		new Set(rows.map(r => r.size)).size !== rows.length) return;
-	rows.sort((a,b) => Number(b.available) - Number(a.available) || a.choice.index - b.choice.index);
+	const sizes = ugoliniSizeOrder(rows.map(r => r.size));
+	rows.forEach((row, i) => { row.order = sizes ? sizes[i] : row.choice.index; });
+	rows.sort((a, b) => a.order - b.order);
 	const number = new Intl.NumberFormat(document.documentElement.lang, {style: 'currency', currency: context.selectedPrice.currency});
 	const money = cents => number.format(cents / 100);
 	const region = panel.querySelector('[data-case-region]');
@@ -498,7 +509,7 @@ function ugoliniCaseOptions(shell) {
 	});
 	const preferred = rows.find(r => r.available && r.size === panel.dataset.caseDefault);
 	groups[0].before(panel);
-	choose(requested || preferred || rows[0]);
+	choose(requested || preferred || rows.find(r => r.available) || rows[0]);
 	destination();
 	region.addEventListener('change', destination);
 	const stepper = quantity.closest('.sc-quantity-selector');
@@ -576,29 +587,28 @@ function ugoliniVariantOptions(wrapper) {
 			prices.set(variant.option_1, variant.amount ?? context.selectedPrice?.amount);
 		}
 	}
-	const quantities = values.map(({option_value}) => /^(\d+(?:[.,]\d+)?)\s*(gr?|kg|ml|l)$/i.exec(option_value?.trim()));
-	const unit = match => /^(ml|l)$/i.test(match[2]) ? 'volume' : 'weight';
-	const numeric = quantities.every(q => q && unit(q) === unit(quantities[0]));
-	const sizes = new Map(pills.map((pill, i) => {
-		const q = quantities[i];
-		return [pill, numeric ? Number(q[1].replace(',', '.')) * (/^(kg|l)$/i.test(q[2]) ? 1000 : 1) : i];
-	}));
-	const sort = () => {
-		const ordered = [...pills].sort((a, b) => disabled(a) - disabled(b) || sizes.get(a) - sizes.get(b));
-		ordered.forEach((pill, i) => {
+	const sizes = ugoliniSizeOrder(values.map(value => value.option_value));
+	if (sizes) {
+		const ordered = pills.map((pill, i) => ({pill, size: sizes[i]})).sort((a, b) => a.size - b.size);
+		ordered.forEach(({pill}, i) => {
 			if (wrapper.children[i] !== pill) wrapper.insertBefore(pill, wrapper.children[i]);
+		});
+	}
+	const updateAvailability = () => {
+		for (const pill of pills) {
 			pill.removeAttribute('aria-disabled');
 			if (disabled(pill)) pill.setAttribute('aria-description', context.outOfStockText || 'Esaurito');
 			else pill.removeAttribute('aria-description');
-		});
-		const amount = pill => prices.get(values[pills.indexOf(pill)].option_value) ?? Infinity;
-		return ordered.filter(pill => !disabled(pill)).sort((a, b) => amount(a) - amount(b))[0];
+		}
 	};
-	const first = sort();
+	updateAvailability();
+	const amount = pill => prices.get(values[pills.indexOf(pill)].option_value) ?? Infinity;
+	const first = [...wrapper.children].filter(pill => pills.includes(pill) && !disabled(pill))
+		.sort((a, b) => amount(a) - amount(b))[0];
 	const explicit = new URLSearchParams(location.search).has(values[0].option_name_slug);
 	const current = pills.find(selected);
-	if (first && current !== first && (!current || disabled(current) || ((numeric || prices.size) && !explicit))) first.click();
-	new MutationObserver(sort).observe(wrapper, {subtree: true, attributes: true, attributeFilter: ['class']});
+	if (first && current !== first && (!current || disabled(current) || ((sizes || prices.size) && !explicit))) first.click();
+	new MutationObserver(updateAvailability).observe(wrapper, {subtree: true, attributes: true, attributeFilter: ['class']});
 	// Never reveal an unavailable default until the visitor asks for that price.
 	const preview = event => {
 		const pill = event.target.closest('.wp-block-surecart-product-variant-pill');
@@ -610,7 +620,29 @@ function ugoliniVariantOptions(wrapper) {
 	}, true);
 }
 
+// A sold-out product without variants has no size to label. Use SureCart's
+// translated status, and offer a preview only if there is an actual price.
+function ugoliniStockBadge(page) {
+	if (page.querySelector('.wp-block-surecart-product-variant-pills, .ug-stock-badge')) return;
+	const context = JSON.parse(page.dataset.wpContext || '{}');
+	const product = context.product;
+	const quantity = page.querySelector('.ugolini-product-summary .wp-block-surecart-product-quantity');
+	if (!quantity || !product || context.variants?.length || product.has_unlimited_stock ||
+		product.available_stock !== 0 || !context.outOfStockText) return;
+	const preview = context.selectedPrice?.amount != null;
+	const badge = document.createElement(preview ? 'button' : 'span');
+	badge.className = 'ug-stock-badge';
+	badge.textContent = context.outOfStockText;
+	if (preview) {
+		badge.type = 'button';
+		page.classList.add('ug-stock-only');
+		badge.addEventListener('click', () => page.classList.add('is-stock-preview'));
+	}
+	quantity.before(badge);
+}
+
 function ugoliniInitOptions() {
+	for (const page of document.querySelectorAll('.wp-block-surecart-product-page')) ugoliniStockBadge(page);
 	for (const panel of document.querySelectorAll('[data-case-selector]')) {
 		const shell = panel.closest('.ugolini-surecart-product-shell');
 		if (shell) ugoliniCaseOptions(shell);

@@ -53,18 +53,32 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 	.ugolini-product-gallery .sc-image-slider__thumbs .swiper-wrapper:has(.swiper-slide:nth-child(5)) { justify-content: flex-start !important; }
 }
 
-/* Keep the same round corners as the available SureCart options. */
-.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill.sc-pill-option__button--disabled {
-	order: 1;
-	border-color: #d3d1cd !important;
+/* Keep previewable sold-out options grey even when hovered or selected. */
+.ug-stock-badge {
+	display: inline-block;
+	width: fit-content;
+	padding: .65em 1em;
+	font: inherit;
+	font-weight: 600;
+	line-height: 1.15;
+}
+body:not(.wp-admin) .wp-block-surecart-product-page .sc-pill-option__wrapper .sc-pill-option__button.wp-block-surecart-product-variant-pill.sc-pill-option__button--disabled,
+body .ug-case-ready :is(.ug-case-sizes, .ug-case-prices) button.is-sold-out,
+body .ug-stock-badge {
+	position: relative;
+	border: 1px solid #d3d1cd !important;
+	border-radius: 999px !important;
 	color: #888681 !important;
 	background: transparent !important;
 	text-decoration: none !important;
 	box-shadow: none !important;
-	cursor: pointer;
 	opacity: 1;
 }
-.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill.sc-pill-option__button--disabled::after {
+.sc-pill-option__wrapper .sc-pill-option__button--disabled,
+button.ug-stock-badge { cursor: pointer; }
+.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill.sc-pill-option__button--disabled::after,
+.ug-case-ready button.is-sold-out::after,
+.ug-stock-badge::after {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -72,10 +86,9 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 	background: linear-gradient(to bottom right, transparent calc(50% - .6px), #cccac6 calc(50% - .6px) calc(50% + .6px), transparent calc(50% + .6px));
 	pointer-events: none;
 }
-
-.sc-pill-option__wrapper .sc-pill-option__button--disabled[aria-checked="true"] {
-	border-color: #908e89 !important;
-}
+.ug-case-prices button.is-sold-out { padding-inline: .5em; }
+.ug-stock-only:not(.is-stock-preview) .ugolini-product-price,
+body:has(.ug-stock-only:not(.is-stock-preview)) .ugolini-sticky-product__price,
 .wp-block-surecart-product-page:not(.is-stock-preview):has(.sc-pill-option__button--disabled[aria-checked="true"]) .ugolini-product-price,
 body:has(.wp-block-surecart-product-page:not(.is-stock-preview) .sc-pill-option__button--disabled[aria-checked="true"]) .ugolini-sticky-product__price {
 	display: none !important;
@@ -98,7 +111,6 @@ body:has(.ug-case-inquiry) .ugolini-sticky-product,
 .ug-case-sizes button, .ug-case-prices button { min-width: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; padding: .5rem .3rem; border: 1px solid var(--wp--preset--color--border); border-radius: .55rem; }
 .ug-case-sizes button:hover, .ug-case-sizes button:focus-visible { border-color: currentColor; }
 .ug-case-sizes button[aria-pressed=true] { color: white; background: var(--wp--preset--color--text); border-color: transparent; }
-.ug-case-sizes button.is-sold-out, .ug-case-prices button.is-sold-out { color: #777; background: linear-gradient(to bottom right, transparent 49%, #ccc 50%, transparent 51%); }
 .ug-case-summary { background: #0000000a; padding: 1rem; border-radius: .65rem; font-variant-numeric: tabular-nums; }
 .ug-case-summary > div + div { margin-top: .5rem; }
 .ug-case-summary > div:last-child { padding-top: .6rem; border-top: 1px solid var(--wp--preset--color--border); }

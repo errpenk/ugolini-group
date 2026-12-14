@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const theme = readFileSync(new URL('../assets/js/theme.js', import.meta.url), 'utf8');
-const code = theme.slice(theme.indexOf('function ugoliniVariantOptions'), theme.indexOf('function ugoliniInitOptions'));
+const code = theme.slice(theme.indexOf('function ugoliniSizeOrder'), theme.indexOf('function ugoliniInitOptions'));
 function render(values, search = '') {
 	let refresh;
 	const children = values.map(([label, disabled], index) => ({
@@ -27,13 +27,22 @@ function render(values, search = '') {
 	return {children, refresh, selected: () => children.find(p => p.checked).label};
 }
 const weights = render([['1 kg', true], ['200 gr'], ['20 gr'], ['5 gr', true]]);
-assert.deepEqual(weights.children.map(p => p.label), ['20 gr', '200 gr', '5 gr', '1 kg']);
+assert.deepEqual(weights.children.map(p => p.label), ['5 gr', '20 gr', '200 gr', '1 kg']);
 assert.equal(weights.selected(), '20 gr');
-weights.children[2].disabled = false;
+weights.children[0].disabled = false;
+weights.children[2].disabled = true;
 weights.refresh();
-assert.equal(weights.children[0].label, '5 gr');
+assert.deepEqual(weights.children.map(p => p.label), ['5 gr', '20 gr', '200 gr', '1 kg']);
 assert.equal(weights.selected(), '20 gr');
 assert.equal(render([['2 L'], ['25 ml']], '?size=2-l').selected(), '2 L');
 assert.equal(render([['A',true], ['B',true]]).selected(), 'A');
 assert.equal(render([['Z',true], ['X'], ['A']]).selected(), 'X');
-console.log('Passed: stock, measurements, explicit options and sold-out groups.');
+const allSold = render([['2 L',true], ['120 ml',true], ['10 cl',true]]);
+assert.deepEqual(allSold.children.map(p => p.label), ['10 cl', '120 ml', '2 L']);
+const labels = render([['Medium', true], ['Small'], ['Large']]);
+assert.deepEqual(labels.children.map(p => p.label), ['Medium', 'Small', 'Large']);
+assert.equal(labels.selected(), 'Small');
+const mixed = render([['1 kg'], ['100 grammi', true], ['0,25 kg'], ['10 g', true]]);
+assert.deepEqual(mixed.children.map(p => p.label), ['10 g', '100 grammi', '0,25 kg', '1 kg']);
+assert.equal(mixed.selected(), '0,25 kg');
+console.log('Passed: ascending sizes regardless of stock, available defaults, explicit options and sold-out groups.');
