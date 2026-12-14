@@ -11,6 +11,7 @@ function render(native, href = '') {
 	let clicks = 0;
 	const first = { src: 'first-photo.jpg' }, main = { src: 'second-photo.jpg' };
 	const title = { textContent: 'Product title' };
+	const price = { textContent: '12,34 €' };
 	const source = { href, target: '_blank', textContent: native ? 'CONTATTACI VIA EMAIL' : 'AGGIUNGI AL CARRELLO', disabled: false,
 		classList: { contains: () => false }, querySelector: () => null, click() { clicks++; } };
 	const gallery = { querySelector(selector) {
@@ -18,6 +19,7 @@ function render(native, href = '') {
 		return main;
 	} };
 	const page = { querySelector(selector) {
+		if (selector.includes('state.selectedDisplayAmount')) return native ? null : price;
 		if (selector.includes('h1')) return !native || selector.includes('.preview-product-summary h1') ? title : null;
 		if (selector.includes('ugolini-amazon-buy')) return native && selector.includes('.ugolini-native-buy') ? source : null;
 		if (selector.includes('product-buy-button')) return native ? null : source;
@@ -43,6 +45,14 @@ function render(native, href = '') {
 		assert.equal(nodes['.ugolini-sticky-product__button'].target, source.target);
 		assert(bar.innerHTML.includes('<a class="ugolini-sticky-product__button"'));
 	} else {
+		assert.match(bar.innerHTML, /class="ugolini-sticky-product__price notranslate" translate="no"/);
+		const stickyPrice = nodes['.ugolini-sticky-product__price'];
+		assert.equal(stickyPrice.textContent, price.textContent);
+		for (const amount of ['5,25 €', '102 €', '', '12,34 €']) {
+			price.textContent = amount;
+			observers.get(price)();
+			assert.equal(stickyPrice.textContent, amount, 'Mirror SureCart, including a cleared amount');
+		}
 		nodes['.ugolini-sticky-product__button'].click(); assert.equal(clicks, 1, 'Regular products still invoke their native add-to-cart button');
 		source.disabled = true; observers.get(source)();
 		assert(nodes['.ugolini-sticky-product__button'].disabled, 'Native disabled state remains synchronized');

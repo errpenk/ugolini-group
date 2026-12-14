@@ -1394,9 +1394,19 @@ add_filter( 'render_block_surecart/product-quantity', function ( $html ) {
 	return ugolini_group_is_amazon_beluga_page() ? '' : $html;
 }, 10 );
 
-add_filter( 'render_block_surecart/product-selected-price-amount', function ( $html ) {
-	return $html;
-}, 10 );
+// Translators can replace the text node that SureCart updates on each selection.
+// Protect only bound amounts before translation starts. Keep adjacent labels localizable.
+function ugolini_group_preserve_price_binding( $html ) {
+	$tags = new WP_HTML_Tag_Processor( $html );
+	while ( $tags->next_tag() ) {
+		if ( ! in_array( $tags->get_attribute( 'data-wp-text' ), array( 'state.selectedDisplayAmount', 'context.selectedPrice.scratch_display_amount' ), true ) ) continue;
+		$tags->add_class( 'notranslate' );
+		$tags->set_attribute( 'translate', 'no' );
+	}
+	return $tags->get_updated_html();
+}
+add_filter( 'render_block_surecart/product-selected-price-amount', 'ugolini_group_preserve_price_binding' );
+add_filter( 'render_block_surecart/product-selected-price-scratch-amount', 'ugolini_group_preserve_price_binding' );
 
 add_filter( 'render_block_surecart/product-page', function ( $html ) {
 	if ( ! ugolini_group_is_amazon_beluga_page() ) return $html;

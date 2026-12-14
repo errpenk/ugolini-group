@@ -665,7 +665,7 @@ else document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(u
 	const bar = document.createElement('aside');
 	bar.className = 'ugolini-sticky-product';
 	bar.setAttribute('aria-label', 'Acquisto rapido');
-	bar.innerHTML = `<div class="ugolini-sticky-product__inner"><img class="ugolini-sticky-product__image" alt=""><div class="ugolini-sticky-product__details"><strong class="ugolini-sticky-product__title"></strong><span class="ugolini-sticky-product__price"></span></div>${externalSource ? '<a class="ugolini-sticky-product__button" rel="noopener noreferrer"></a>' : '<button class="ugolini-sticky-product__button" type="button"></button>'}</div>`;
+	bar.innerHTML = `<div class="ugolini-sticky-product__inner"><img class="ugolini-sticky-product__image" alt=""><div class="ugolini-sticky-product__details"><strong class="ugolini-sticky-product__title"></strong><span class="ugolini-sticky-product__price notranslate" translate="no"></span></div>${externalSource ? '<a class="ugolini-sticky-product__button" rel="noopener noreferrer"></a>' : '<button class="ugolini-sticky-product__button" type="button"></button>'}</div>`;
 	const thumbnail = bar.querySelector('img');
 	const updateThumbnail = () => {
 		const firstImage = gallery?.querySelector('.sc-image-slider__thumbs .swiper-slide:first-child img, .preview-gallery-thumbnails [data-gallery-index="0"] img') || gallery?.querySelector('.swiper-slide:first-child img') || gallery?.querySelector('img');
