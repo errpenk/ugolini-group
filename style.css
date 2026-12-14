@@ -3,7 +3,7 @@ Theme Name: Ugolini Group
 Theme URI: https://ugolinigroup.com/
 Author: Ugolini Group
 Description: A purpose-built block theme for the Ugolini Group SureCart store.
-Version: 6.67.5
+Version: 6.67.6
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: ugolini-group
@@ -635,6 +635,7 @@ body.ugolini-event-detail-page .ugolini-events-hero { display: none; }
 .ugolini-page-hero.wp-block-cover { padding: 0px; }
 .ugolini-page-hero--image .ugolini-page-hero-content { display: flex; flex-direction: column; align-items: center; padding: clamp(4rem, 8vw, 7rem) 0px; width: min(calc(100% - (2 * var(--ugolini-gutter))), var(--ugolini-container)) !important; max-width: var(--ugolini-container) !important; margin-inline: auto !important; }
 .ugolini-page-hero--image .ugolini-page-hero-content > * { max-width: 48rem; }
+.ugolini-page-hero--image .ugolini-page-hero-content > h1.alignwide { max-width: 100%; text-wrap: balance; }
 .ugolini-page-hero-content > * { margin-inline: auto !important; margin-block-start: 0px !important; }
 .ugolini-page-hero-content > .ugolini-eyebrow, .ugolini-hero .ugolini-eyebrow { display: none !important; }
 .ugolini-page-hero-content :where(h1, h2, p, .wp-block-buttons) { text-align: center !important; }
@@ -1454,6 +1455,9 @@ body > .wp-block-surecart-cart-icon { display: none !important; }
   .ugolini-footer-shop { width: 100% !important; }
   .ugolini-footer-brand, .preview-footer-brand { grid-column: 1 / -1; }
   .ugolini-footer-social { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) and (max-width: 1220px) {
+  .ugolini-primary-navigation .wp-block-navigation__container:has(.ugolini-reviews-link) { column-gap: clamp(12px, 10vw - 98px, 24px); }
 }
 @media (min-width: 768px) and (max-width: 1099px) {
   .ugolini-header-inner { grid-template-columns: auto minmax(0px, 1fr) auto; gap: 0.4rem; }
