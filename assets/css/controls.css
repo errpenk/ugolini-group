@@ -54,21 +54,29 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 }
 
 /* Keep the same round corners as the available SureCart options. */
-.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill[aria-disabled="true"] {
+.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill.sc-pill-option__button--disabled {
 	order: 1;
 	border-color: #d3d1cd !important;
 	color: #888681 !important;
 	background: transparent !important;
 	text-decoration: none !important;
 	box-shadow: none !important;
-	cursor: not-allowed;
+	cursor: pointer;
 	opacity: 1;
 }
-.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill[aria-disabled="true"]::after {
+.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill.sc-pill-option__button--disabled::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	border-radius: inherit;
 	background: linear-gradient(to bottom right, transparent calc(50% - .6px), #cccac6 calc(50% - .6px) calc(50% + .6px), transparent calc(50% + .6px));
 	pointer-events: none;
+}
+
+.sc-pill-option__wrapper .sc-pill-option__button--disabled[aria-checked="true"] {
+	border-color: #908e89 !important;
+}
+.wp-block-surecart-product-page:not(.is-stock-preview):has(.sc-pill-option__button--disabled[aria-checked="true"]) .ugolini-product-price,
+body:has(.wp-block-surecart-product-page:not(.is-stock-preview) .sc-pill-option__button--disabled[aria-checked="true"]) .ugolini-sticky-product__price {
+	display: none !important;
 }

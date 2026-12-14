@@ -288,6 +288,28 @@ function ugolini_group_preview_product_grid( $limit = 20 ) {
 	return $ids ? ugolini_group_live_product_grid( '', $ids ) : '<div class="preview-product-grid"></div>';
 }
 
+/** Return the lowest purchasable amount in minor units, or null if sold out. */
+function ugolini_available_amount( $product ) {
+	$base = $product->initial_price->amount ?? 0;
+	$lowest = null;
+	$variants = $product->variants->data ?? array();
+	foreach ( $variants ?: array( $product ) as $choice ) {
+		$unlimited = $choice->has_unlimited_stock ?? $product->has_unlimited_stock;
+		if ( ! $unlimited && (int) $choice->available_stock <= 0 ) continue;
+		$amount = $choice->amount ?? $base;
+		if ( null === $lowest || $amount < $lowest ) $lowest = $amount;
+	}
+	return $lowest;
+}
+
+/** Use the synced product for this specific card, even within a related-products loop. */
+function ugolini_card_price( $id ) {
+	$product = function_exists( 'sc_get_product' ) ? \SureCart::productPost()->getModel( $id ) : null;
+	if ( ! $product ) return 0;
+	$amount = ugolini_available_amount( $product );
+	return null === $amount ? null : \SureCart\Support\Currency::maybeConvertAmount( $amount, $product->initial_price->currency ?? null );
+}
+
 /** Render published SureCart products before JavaScript runs, including on phones. */
 function ugolini_group_live_product_grid( $collection = '', $product_ids = array(), $related = false ) {
 	$args = array( 'post_type' => 'sc_product', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' );
@@ -315,7 +337,8 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 		$link = get_permalink( $post );
 		$image = get_the_post_thumbnail_url( $post, 'large' );
 		if ( ! $image && isset( $native[ $post->ID ] ) && preg_match( '~<img\b[^>]*\bsrc="([^"]+)"~', $post->post_content, $match ) ) $image = html_entity_decode( $match[1], ENT_QUOTES );
-		$price = isset( $native[ $post->ID ] ) ? 0 : (float) get_post_meta( $post->ID, 'min_price_amount', true );
+		$price = isset( $native[ $post->ID ] ) ? 0 : ugolini_card_price( $post->ID );
+		$price_label = null === $price ? __( 'Esaurito', 'ugolini-group' ) : ( $price > 0 ? number_format( $price, 2, ',', '.' ) . ' €' : 'Prezzo su richiesta' );
 		$html .= '<article class="ugolini-product-card preview-product-card" data-product-card data-name="' . esc_attr( strtolower( $name ) ) . '" data-collections="' . esc_attr( $slugs ) . '" data-price="' . esc_attr( $price ?: '' ) . '"' . ( $collection && ! in_array( $collection, $term_slugs, true ) ? ' hidden' : '' ) . '>';
 		$html .= '<a class="preview-product-media" href="' . esc_url( $link ) . '">' . ( $image ? '<img src="' . esc_url( $image ) . '" alt="' . esc_attr( $name ) . '" loading="lazy">' : '<span aria-hidden="true"></span>' );
 		if ( $related ) {
@@ -323,7 +346,7 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 			$html .= '<span class="ugolini-related-overlay" aria-hidden="true"><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( $description ?: 'Scopri il prodotto' ) . '</span></span>';
 		}
 		$html .= '</a>';
-		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . esc_html( 651 === $post->ID ? 'Prezzo su Amazon' : ( $price > 0 ? number_format( $price, 2, ',', '.' ) . ' €' : 'Prezzo su richiesta' ) ) . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
+		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . esc_html( 651 === $post->ID ? 'Prezzo su Amazon' : $price_label ) . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
 	}
 	return '<div class="preview-product-grid">' . $html . '</div>';
 }
@@ -1339,6 +1362,12 @@ function ugolini_group_amazon_beluga_products() {
 function ugolini_group_is_amazon_beluga_page() {
 	return is_singular( 'sc_product' ) && array_key_exists( get_post_field( 'post_name', get_queried_object_id() ), ugolini_group_amazon_beluga_products() );
 }
+
+// A sold-out radio can still be selected to inspect its price. SureCart
+// retains its stock state and disables both purchase actions independently.
+add_filter( 'render_block_surecart/product-variant-pill', function ( $html ) {
+	return str_replace( 'data-wp-bind--aria-disabled="state.isOptionUnavailable"', '', $html );
+} );
 
 add_filter( 'render_block_surecart/product-variant-pills', function ( $html ) {
 	if ( ! ugolini_group_is_amazon_beluga_page() ) return $html;

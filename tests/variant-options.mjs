@@ -7,13 +7,14 @@ const code = theme.slice(theme.indexOf('function ugoliniVariantOptions'), theme.
 function render(values, search = '') {
 	let refresh;
 	const children = values.map(([label, disabled], index) => ({
-		label, disabled, checked: !index,
+		label, disabled, checked: !index, removeAttribute() {}, setAttribute() {},
+		get classList() { return {contains: () => !!this.disabled}; },
 		dataset: {wpContext: JSON.stringify({option_value: label, option_name_slug: 'size'})},
 		getAttribute(key) { return String(key === 'aria-disabled' ? this.disabled : this.checked); },
 		click() { assert(!this.disabled); children.forEach(p => p.checked = this === p); }
 	}));
 	const wrapper = {
-		children, querySelectorAll: () => children, addEventListener() {},
+		children, closest: () => null, querySelectorAll: () => children, addEventListener() {},
 		insertBefore(pill, ref) {
 			children.splice(children.indexOf(pill), 1);
 			children.splice(children.indexOf(ref), 0, pill);
