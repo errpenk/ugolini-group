@@ -386,6 +386,55 @@ for (const gallery of document.querySelectorAll('.ugolini-product-gallery .sc-im
 	update();
 }
 
+// Keep keyboard and visual order together. Let SureCart perform the selection
+// so price, availability, URL and the submitted variant stay in sync.
+function ugoliniVariantOptions(wrapper) {
+	const pills = [...wrapper.querySelectorAll(':scope > .wp-block-surecart-product-variant-pill')];
+	if (!pills.length) return;
+	const disabled = pill => pill.getAttribute('aria-disabled') === 'true';
+	const selected = pill => pill.getAttribute('aria-checked') === 'true';
+	const values = pills.map(pill => JSON.parse(pill.dataset.wpContext || '{}'));
+	const quantities = values.map(({option_value}) => /^(\d+(?:[.,]\d+)?)\s*(gr?|kg|ml|l)$/i.exec(option_value?.trim()));
+	const unit = match => /^(ml|l)$/i.test(match[2]) ? 'volume' : 'weight';
+	const numeric = quantities.every(q => q && unit(q) === unit(quantities[0]));
+	const sizes = new Map(pills.map((pill, i) => {
+		const q = quantities[i];
+		return [pill, numeric ? Number(q[1].replace(',', '.')) * (/^(kg|l)$/i.test(q[2]) ? 1000 : 1) : i];
+	}));
+	const sort = () => {
+		const ordered = [...pills].sort((a, b) => disabled(a) - disabled(b) || sizes.get(a) - sizes.get(b));
+		ordered.forEach((pill, i) => {
+			if (wrapper.children[i] !== pill) wrapper.insertBefore(pill, wrapper.children[i]);
+			pill.tabIndex = disabled(pill) ? -1 : 0;
+		});
+		return ordered.find(pill => !disabled(pill));
+	};
+	const first = sort();
+	const explicit = new URLSearchParams(location.search).has(values[0].option_name_slug);
+	const current = pills.find(selected);
+	if (first && current !== first && (!current || disabled(current) || (numeric && !explicit))) first.click();
+	new MutationObserver(sort).observe(wrapper, {subtree: true, attributes: true, attributeFilter: ['aria-disabled']});
+	const preventUnavailable = event => {
+		const pill = event.target.closest('.wp-block-surecart-product-variant-pill');
+		if (pill && disabled(pill)) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+	};
+	wrapper.addEventListener('click', preventUnavailable, true);
+	wrapper.addEventListener('keydown', event => {
+		if (event.key === 'Enter' || event.key === ' ') preventUnavailable(event);
+	}, true);
+}
+
+function ugoliniInitOptions() {
+	for (const wrapper of document.querySelectorAll('.wp-block-surecart-product-variant-pills .sc-pill-option__wrapper')) {
+		ugoliniVariantOptions(wrapper);
+	}
+}
+if (document.readyState === 'complete') ugoliniInitOptions();
+else document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(ugoliniInitOptions), {once: true});
+
 (() => {
 	const page = document.querySelector('.ugolini-product-page');
 	const title = page?.querySelector('.ugolini-product-summary h1, .preview-product-summary h1');

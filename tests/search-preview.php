@@ -53,3 +53,20 @@ check( ugolini_card_summary( $item ) === $intro, 'Skip author, date, forms and i
 $item->post_excerpt = 'A complete editorial summary chosen by the author.';
 check( ugolini_card_summary( $item ) === $item->post_excerpt, 'Respect a complete editorial summary.' );
 echo "Passed: search order, current product descriptions and article previews.\n";
+
+$wpdb = new class {
+	public $posts = 'wp_posts', $terms = 'wp_terms', $term_relationships = 'wp_term_relationships', $term_taxonomy = 'wp_term_taxonomy';
+	public function esc_like( $value ) { return addcslashes( $value, '_%\\' ); }
+	public function prepare( $sql, ...$args ) { return vsprintf( $sql, $args ); }
+};
+$native = ugolini_group_native_beluga_products();
+$brand = reset( $native )[1];
+$query->set( 's', strtoupper( $brand ) . ' example' );
+$where = ugolini_group_title_ingredients_search( '', $query );
+check( substr_count( $where, 'EXISTS (' ) === 2, 'Resolve each search word without duplicating matching products.' );
+check( str_contains( $where, 'wp_term_relationships' ) && str_contains( $where, "tax.taxonomy = 'sc_collection'" ), 'Only product collections contribute to the catalogue search.' );
+foreach ( $native as $id => $product ) {
+	check( str_contains( $where, "wp_posts.ID = $id" ) === ( $brand === $product[1] ), 'Independent pages follow their catalogue brand.' );
+}
+check( str_contains( $where, 'post_title LIKE %example%' ) && str_contains( $where, 'Ingredienti' ), 'Keep product and ingredient searches.' );
+echo "Passed: collection searches include linked WordPress products.\n";

@@ -52,3 +52,23 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 	.ugolini-product-gallery .sc-image-slider__thumbs .swiper-wrapper { height: auto !important; min-height: 0 !important; flex-direction: row !important; justify-content: center !important; }
 	.ugolini-product-gallery .sc-image-slider__thumbs .swiper-wrapper:has(.swiper-slide:nth-child(5)) { justify-content: flex-start !important; }
 }
+
+/* Keep the same round corners as the available SureCart options. */
+.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill[aria-disabled="true"] {
+	order: 1;
+	border-color: #d3d1cd !important;
+	color: #888681 !important;
+	background: transparent !important;
+	text-decoration: none !important;
+	box-shadow: none !important;
+	cursor: not-allowed;
+	opacity: 1;
+}
+.sc-pill-option__wrapper .wp-block-surecart-product-variant-pill[aria-disabled="true"]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: linear-gradient(to bottom right, transparent calc(50% - .6px), #cccac6 calc(50% - .6px) calc(50% + .6px), transparent calc(50% + .6px));
+	pointer-events: none;
+}

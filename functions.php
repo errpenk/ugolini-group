@@ -1207,7 +1207,7 @@ function ugolini_group_live_search( WP_REST_Request $request ) {
 	return rest_ensure_response( $items );
 }
 
-/** Limit public search to titles, plus the Ingredienti section on products. */
+/** Match each word against titles, ingredients and current collection membership. */
 function ugolini_group_title_ingredients_search( $search, $query ) {
 	if ( ! $query->get( 'ugolini_title_ingredients_search' ) || ! $query->is_search() && ! $query->get( 's' ) ) {
 		return $search;
@@ -1224,11 +1224,28 @@ function ugolini_group_title_ingredients_search( $search, $query ) {
 	foreach ( $terms as $term ) {
 		$like = '%' . $wpdb->esc_like( $term ) . '%';
 		$ingredient_like = '%' . $wpdb->esc_like( '<summary>Ingredienti</summary>' ) . '%' . $wpdb->esc_like( '<p>' ) . $wpdb->esc_like( $term ) . '%';
-		$clauses[] = $wpdb->prepare(
-			"({$wpdb->posts}.post_title LIKE %s OR ({$wpdb->posts}.post_type = 'sc_product' AND {$wpdb->posts}.post_content LIKE %s))",
-			$like,
-			$ingredient_like
+		// Avoid duplicating products (and pagination counts) when several terms match.
+		$matches = array(
+			$wpdb->prepare( "{$wpdb->posts}.post_title LIKE %s", $like ),
+			$wpdb->prepare( "({$wpdb->posts}.post_type = 'sc_product' AND {$wpdb->posts}.post_content LIKE %s)", $ingredient_like ),
+			$wpdb->prepare(
+				"({$wpdb->posts}.post_type = 'sc_product' AND EXISTS (
+					SELECT 1 FROM {$wpdb->term_relationships} rel
+					JOIN {$wpdb->term_taxonomy} tax ON tax.term_taxonomy_id = rel.term_taxonomy_id
+					JOIN {$wpdb->terms} t ON t.term_id = tax.term_id
+					WHERE rel.object_id = {$wpdb->posts}.ID AND tax.taxonomy = 'sc_collection'
+					AND (t.name LIKE %s OR t.slug LIKE %s)
+				))",
+				$like, $like
+			),
 		);
+		// Independent pages use the same collection mapping as the catalogue.
+		foreach ( ugolini_group_native_beluga_products() as $id => $product ) {
+			if ( false !== stripos( $product[1], $term ) || false !== stripos( $product[2], $term ) ) {
+				$matches[] = $wpdb->prepare( "{$wpdb->posts}.ID = %d", $id );
+			}
+		}
+		$clauses[] = '(' . implode( ' OR ', $matches ) . ')';
 	}
 
 	return ' AND ' . implode( ' AND ', $clauses );
