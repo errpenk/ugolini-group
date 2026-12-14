@@ -108,23 +108,7 @@ function ugolini_group_page_pattern_content( $file ) {
 	return ugolini_wp_fragment( 'pattern-' . $file );
 }
 
-/**
- * WordPress imported several manual excerpts as a few characters only. Build a
- * useful card preview from the article body while keeping the original post intact.
- *
- * @param string  $excerpt Existing excerpt.
- * @param WP_Post $post    Current post.
- * @return string
- */
-function ugolini_group_blog_card_excerpt( $excerpt, $post ) {
-	if ( is_admin() || ! $post instanceof WP_Post || 'post' !== $post->post_type ) {
-		return $excerpt;
-	}
-
-	$content = html_entity_decode( wp_strip_all_tags( strip_shortcodes( get_post_field( 'post_content', $post->ID ) ) ), ENT_QUOTES | ENT_HTML5, get_bloginfo( 'charset' ) );
-	return $content ? wp_trim_words( $content, 28, '…' ) : $excerpt;
-}
-add_filter( 'get_the_excerpt', 'ugolini_group_blog_card_excerpt', 10, 2 );
+require_once __DIR__ . '/inc/search-preview.php';
 
 /** Native product galleries contribute their controls to WordPress auto-excerpts. */
 function ugolini_group_clean_gallery_excerpt( $excerpt, $post ) {
@@ -136,27 +120,17 @@ function ugolini_group_clean_gallery_excerpt( $excerpt, $post ) {
 }
 add_filter( 'get_the_excerpt', 'ugolini_group_clean_gallery_excerpt', 20, 2 );
 
-/** Force card blocks to use a real three-line article preview, not imported stubs. */
-function ugolini_group_render_blog_excerpt( $block_content, $block ) {
-	if ( is_admin() || ! preg_match( '/href=["\']([^"\']+)["\']/', $block_content, $match ) ) {
-		return $block_content;
-	}
+/* The block context identifies the article even if its permalink changes. */
+function ugolini_group_render_blog_excerpt( $block_content, $block, $instance ) {
+	if ( is_admin() || is_search() || empty( $instance->context['postId'] ) ) return $block_content;
+	$post = get_post( $instance->context['postId'] );
+	if ( ! $post instanceof WP_Post || 'post' !== $post->post_type || post_password_required( $post ) ) return $block_content;
+	$excerpt = ugolini_card_summary( $post );
+	if ( ! $excerpt ) return $block_content;
 
-	$post_id = url_to_postid( html_entity_decode( $match[1], ENT_QUOTES | ENT_HTML5, get_bloginfo( 'charset' ) ) );
-	$post    = $post_id ? get_post( $post_id ) : null;
-	if ( ! $post instanceof WP_Post || 'post' !== $post->post_type ) {
-		return $block_content;
-	}
-
-	$content = html_entity_decode( wp_strip_all_tags( strip_shortcodes( get_post_field( 'post_content', $post_id ) ) ), ENT_QUOTES | ENT_HTML5, get_bloginfo( 'charset' ) );
-	$excerpt = wp_trim_words( preg_replace( '/\s+/u', ' ', trim( $content ) ), 32, '…' );
-	if ( ! $excerpt ) {
-		return $block_content;
-	}
-
-	return '<div class="wp-block-post-excerpt"><p class="wp-block-post-excerpt__excerpt">' . esc_html( $excerpt ) . '</p><p class="wp-block-post-excerpt__more-text"><a class="wp-block-post-excerpt__more-link" href="' . esc_url( get_permalink( $post_id ) ) . '">' . esc_html__( 'Leggi di più →', 'ugolini-group' ) . '</a></p></div>';
+	return '<div class="wp-block-post-excerpt"><p class="wp-block-post-excerpt__excerpt">' . esc_html( $excerpt ) . '</p><p class="wp-block-post-excerpt__more-text"><a class="wp-block-post-excerpt__more-link" href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html__( 'Leggi di più →', 'ugolini-group' ) . '</a></p></div>';
 }
-add_filter( 'render_block_core/post-excerpt', 'ugolini_group_render_blog_excerpt', 10, 2 );
+add_filter( 'render_block_core/post-excerpt', 'ugolini_group_render_blog_excerpt', 10, 3 );
 
 /** Keep the public byline identical to the curated local preview. */
 function ugolini_group_render_post_author_name( $block_content ) {
@@ -1226,7 +1200,7 @@ function ugolini_group_live_search( WP_REST_Request $request ) {
 		$items[] = array(
 			'title' => html_entity_decode( get_the_title( $post ), ENT_QUOTES | ENT_HTML5, get_bloginfo( 'charset' ) ),
 			'url'   => get_permalink( $post ),
-			'type'  => $labels[ $post->post_type ] ?? 'Risultato',
+			'type'  => ugolini_wp_protected_product( $post->ID ) ? $labels['sc_product'] : ( $labels[ $post->post_type ] ?? 'Risultato' ),
 		);
 	}
 

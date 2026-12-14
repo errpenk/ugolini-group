@@ -345,28 +345,6 @@ const syncProductFacts = () => {
 syncProductFacts();
 productFactsViewport.addEventListener('change', syncProductFacts);
 
-(() => {
-	const cards = [...document.querySelectorAll('.ugolini-journal-grid > .wp-block-post')];
-	const script = [...document.scripts].find(item => item.src.includes('/assets/js/theme.js'));
-	if (!cards.length || !script) return;
-	fetch(new URL('../../data/blog-posts.json', script.src))
-		.then(response => response.ok ? response.json() : [])
-		.then(articles => {
-			const bySlug = new Map(articles.map(article => [article.slug, article.content]));
-			for (const card of cards) {
-				const link = card.querySelector('.wp-block-post-title a, .wp-block-post-featured-image a');
-				const excerpt = card.querySelector('.wp-block-post-excerpt__excerpt');
-				if (!link || !excerpt) continue;
-				const slug = new URL(link.href, location.href).pathname.split('/').filter(Boolean).at(-1);
-				const html = bySlug.get(slug);
-				if (!html) continue;
-				const documentCopy = new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
-				excerpt.textContent = `${documentCopy.split(' ').slice(0, 32).join(' ')}…`;
-			}
-		})
-		.catch(() => {});
-})();
-
 for (const gallery of document.querySelectorAll('.ugolini-product-gallery .sc-image-slider')) {
 	const stage = gallery.querySelector(':scope > .swiper');
 	if (!stage || gallery.querySelector('.ugolini-gallery-count')) continue;

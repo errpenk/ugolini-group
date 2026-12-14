@@ -3,7 +3,7 @@ Theme Name: Ugolini Group
 Theme URI: https://ugolinigroup.com/
 Author: Ugolini Group
 Description: A purpose-built block theme for the Ugolini Group SureCart store.
-Version: 6.67.7
+Version: 6.67.8
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: ugolini-group
@@ -1156,6 +1156,9 @@ body.page-id-559 .ugolini-legal-band { background-image: url("https://ugolinigro
 .ugolini-journal-grid .wp-block-post-excerpt { flex: 1 1 0%; display: flex; flex-direction: column; }
 .ugolini-journal-grid .wp-block-post-excerpt__excerpt, .preview-journal-grid .ugolini-card-excerpt { min-height: 4.8em !important; height: 4.8em !important; display: -webkit-box !important; overflow: hidden !important; white-space: normal !important; text-overflow: clip !important; -webkit-box-orient: vertical !important; -webkit-line-clamp: 3 !important; }
 .ugolini-journal-grid > .wp-block-post:first-child .wp-block-post-excerpt__excerpt, .preview-journal-grid > .ugolini-article-card:first-child .ugolini-card-excerpt { -webkit-line-clamp: 2 !important; }
+/* Search summaries are already limited to one short passage. */
+body.search .ugolini-journal-grid .wp-block-post-excerpt__excerpt { display: block !important; height: auto !important; min-height: 0 !important; }
+body.search .ugolini-journal-grid .wp-block-post-title { min-height: 0 !important; height: auto !important; }
 .ugolini-journal-grid .wp-block-post-excerpt__more-text, .preview-journal-grid .ugolini-card-link { margin-top: auto; }
 .ugolini-journal-grid .wp-block-post-excerpt__more-link, .preview-journal-grid .ugolini-card-link { display: inline-flex; gap: 0.55rem; color: rgb(97, 89, 85); font-family: var(--wp--preset--font-family--display); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; text-decoration: none; text-transform: uppercase; }
 .ugolini-journal-grid .wp-block-post-excerpt__more-link:hover, .preview-journal-grid .ugolini-card-link:hover { color: var(--wp--preset--color--brand-dark); transform: scale(1.04); transform-origin: left center; }
