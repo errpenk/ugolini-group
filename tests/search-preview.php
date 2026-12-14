@@ -11,12 +11,16 @@ function wp_trim_words( $text, $limit, $more ) {
 
 $wpdb = (object) array( 'posts' => 'wp_posts' );
 $query = new class {
-	public bool $enabled = false;
-	public function get( $key ) { return $this->enabled && 'ugolini_title_ingredients_search' === $key; }
+	public array $vars = array();
+	public function is_main_query() { return true; }
+	public function is_search() { return true; }
+	public function set( $key, $value ) { $this->vars[ $key ] = $value; }
+	public function get( $key ) { return $this->vars[ $key ] ?? null; }
 };
 $original = 'wp_posts.post_date DESC';
 check( ugolini_search_order( $original, $query ) === $original, 'Keep ordinary query ordering.' );
-$query->enabled = true;
+ugolini_group_global_search( $query );
+check( 'publish' === $query->get( 'post_status' ), 'Archived products must not duplicate independent products for logged-in visitors.' );
 $order = ugolini_search_order( $original, $query );
 check( str_starts_with( $order, "CASE WHEN wp_posts.post_type = 'sc_product' OR wp_posts.ID IN (" ), 'Both kinds of products come first.' );
 foreach ( array_keys( ugolini_group_native_beluga_products() ) as $id ) {

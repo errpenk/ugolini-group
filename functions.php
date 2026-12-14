@@ -1261,6 +1261,8 @@ add_shortcode( 'ugolini_search_overlay', 'ugolini_group_search_overlay_shortcode
 function ugolini_group_global_search( $query ) {
 	if ( ! is_admin() && $query->is_main_query() && $query->is_search() ) {
 		$query->set( 'post_type', array( 'post', 'page', 'sc_product' ) );
+		// Match live search even for staff who can view archived SureCart products.
+		$query->set( 'post_status', 'publish' );
 		$query->set( 'ugolini_title_ingredients_search', true );
 	}
 }
