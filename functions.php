@@ -40,23 +40,39 @@ function ugolini_group_product_schema( $schema ) {
 }
 add_filter( 'surecart/product/json_schema', 'ugolini_group_product_schema' );
 
-// Existing WordPress posts and the legacy collection keep their URLs while displaying the current brand.
-add_filter( 'the_content', static fn( $value ) => str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) );
-add_filter( 'the_title', static fn( $value ) => str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) );
-add_filter( 'get_the_excerpt', static fn( $value ) => str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) );
+// Keep the legacy article naming convention out of collection names and page blocks.
+add_filter( 'the_content', static fn( $value ) => 'post' === get_post_type() ? str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) : $value );
+add_filter( 'the_title', static fn( $value, $id = 0 ) => $id && 'post' === get_post_type( $id ) ? str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) : $value, 10, 2 );
+add_filter( 'get_the_excerpt', static fn( $value, $post = null ) => 'post' === ( $post->post_type ?? '' ) ? str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) : $value, 10, 2 );
 add_filter( 'render_block', static function ( $html ) {
-	$html = str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $html );
 	return str_replace( 'ugolini-wordmark.svg"', 'ugolini-wordmark.svg?v=6.66.86"', $html );
 }, 201 );
-add_filter( 'get_term', static function ( $term ) {
-	if ( $term instanceof WP_Term && 'ugolini-gourmet' === $term->slug ) $term->name = 'Ugolini Group';
-	return $term;
-} );
-add_filter( 'get_terms', static function ( $terms ) {
-	if ( is_array( $terms ) ) foreach ( $terms as $term ) if ( $term instanceof WP_Term && 'ugolini-gourmet' === $term->slug ) $term->name = 'Ugolini Group';
-	return $terms;
-} );
 
+/** Resolve the header slot from the published WordPress page on every render. */
+function ugolini_group_reviews_navigation( $block ) {
+	if ( 'core/navigation' !== ( $block['blockName'] ?? '' ) || empty( $block['innerBlocks'] ) ) return $block;
+	foreach ( $block['innerBlocks'] as $index => $item ) {
+		if ( 'ugolini-reviews-link' !== ( $item['attrs']['className'] ?? '' ) ) continue;
+		$page = get_page_by_path( 'recensioni-verificate' );
+		if ( ! $page || 'publish' !== $page->post_status || $page->post_password || ! trim( $page->post_title ) ) {
+			// Navigation children correspond to the null placeholders in innerContent.
+			$slots = array_keys( $block['innerContent'], null, true );
+			array_splice( $block['innerBlocks'], $index, 1 );
+			if ( isset( $slots[ $index ] ) ) array_splice( $block['innerContent'], $slots[ $index ], 1 );
+		} else {
+			$block['innerBlocks'][ $index ]['attrs'] = array_merge( $item['attrs'], array(
+				'id'    => $page->ID,
+				'kind'  => 'post-type',
+				'type'  => 'page',
+				'url'   => get_permalink( $page ),
+				'label' => get_the_title( $page ),
+			) );
+		}
+		break;
+	}
+	return $block;
+}
+add_filter( 'render_block_data', 'ugolini_group_reviews_navigation' );
 
 /**
  * Enable editor parity with the front end.
@@ -705,7 +721,7 @@ add_filter( 'document_title_parts', static function ( $parts ) {
 } );
 add_filter( 'body_class', static function ( $classes ) {
 	if ( is_page( 'events' ) && ugolini_group_requested_event() ) $classes[] = 'ugolini-event-detail-page';
-	if ( is_page( 'blog' ) ) $classes[] = 'has-overlay-header';
+	if ( is_page( array( 'blog', 'recensioni-verificate' ) ) ) $classes[] = 'has-overlay-header';
 	return $classes;
 } );
 

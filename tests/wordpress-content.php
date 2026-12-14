@@ -25,6 +25,18 @@ function get_queried_object() { return (object) array( 'slug' => 'pesto' ); }
 function check( $ok, $why ) { if ( ! $ok ) throw new RuntimeException( $why ); }
 require __DIR__ . '/../inc/wordpress-content.php';
 require __DIR__ . '/../functions.php';
+function get_page_by_path( $path ) { return $GLOBALS['reviews_page'] ?? null; }
+function get_permalink( $page ) { return $page->url; }
+function get_the_title( $page ) { return $page->post_title; }
+$slot = array( 'attrs' => array( 'className' => 'ugolini-reviews-link' ) );
+$nav = array( 'blockName' => 'core/navigation', 'innerBlocks' => array( array(), $slot, array() ), 'innerContent' => array( null, "\n", null, "\n", null ) );
+check( count( ugolini_group_reviews_navigation( $nav )['innerBlocks'] ) === 2, 'Missing pages leave no menu item.' );
+$reviews_page = (object) array( 'ID' => 42, 'post_title' => 'Updated title', 'url' => '/updated/', 'post_status' => 'publish', 'post_password' => '' );
+$link = ugolini_group_reviews_navigation( $nav )['innerBlocks'][1]['attrs'];
+check( $link['label'] === $reviews_page->post_title && $link['url'] === $reviews_page->url && $link['id'] === 42, 'Read the WordPress page title and permalink.' );
+$reviews_page->post_status = 'draft';
+check( ugolini_group_reviews_navigation( $nav )['innerContent'] === array( null, "\n", "\n", null ), 'Drafts remove the matching slot only.' );
+unset( $reviews_page );
 class WP_Post {
  public function __construct( public string $post_content ) {}
 }
