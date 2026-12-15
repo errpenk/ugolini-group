@@ -27,20 +27,31 @@ assert(context.matches(pesto, filtered));
 context.search.value = 'caviale';
 assert(!context.matches(pesto, all), 'Search still combines with filters');
 
-const routing = source.slice(source.indexOf('\tconst selectedSlug ='), source.indexOf('\tconst syncSelection =')) +
-	source.slice(source.indexOf('\tconst routeCollection ='), source.indexOf('\tconst heroImages ='));
+const routing = source.slice(source.indexOf('\tconst selectedSlug ='), source.indexOf('\tconst heroImages ='));
 for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/collections/caviareat/?min=80', '/ugolini-gourmet/', '/products/?brand=caviareat,truffleat', '/products/#pesto']) {
 	const route = { location: new URL(path, 'https://example.test'), URL, URLSearchParams,
-		categories: ['', 'pesto', 'sughi'].map(slug => ({ dataset: { shopCollection: slug } })),
+		categories: ['', 'pesto', 'sughi'].map(slug => ({
+			dataset: { shopCollection: slug },
+			classList: { toggle(name, on) { if (name === 'is-active') this.active = on; } },
+			setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; }
+		})),
+		brandInputs: [], syncHero(slug) { route.hero = slug; },
+		document: { querySelectorAll: () => [], querySelector: () => null },
 		brandNames: new Map(['caviareat', 'ugolini-gourmet', 'truffleat'].map(slug => [slug, slug])),
 		collection: '', applied: all, update() {}, history: { pushState(_, __, value) { route.written = value; } } };
-	vm.runInNewContext(`${routing}\nthis.readRoute = readRoute; this.writeRoute = writeRoute;`, route);
+	vm.runInNewContext(`${routing}\nthis.readRoute = readRoute; this.writeRoute = writeRoute; this.update = syncSelection;`, route);
 	route.readRoute();
+	const selected = () => route.categories.filter(link => link.classList.active && link['aria-current'] === 'page').map(link => link.dataset.shopCollection);
+	assert.deepEqual(selected(), [route.collection], `One active category, including all products: ${path}`);
 	const before = JSON.stringify({ category: route.collection, applied: route.applied });
 	route.writeRoute();
 	route.location = new URL(route.written, 'https://example.test');
 	route.readRoute();
 	assert.equal(JSON.stringify({ category: route.collection, applied: route.applied }), before, `Reload/back preserves filters: ${path}`);
+	route.collection = '';
+	route.update();
+	assert.deepEqual(selected(), [''], 'All products remains active with a brand filter');
+	if (route.applied.brands.length === 1) assert.equal(route.hero, route.applied.brands[0]);
 	route.location = new URL('/collections/pesto/?brand=unknown&min=NaN&max=-1', 'https://example.test');
 	route.readRoute();
 	assert.equal(JSON.stringify(route.applied), JSON.stringify(all), 'Invalid query parameters are ignored');

@@ -358,7 +358,6 @@ function ugolini_group_preview_shop() {
 	$collection = is_tax( 'sc_collection' ) ? get_queried_object()->slug : '';
 	$grid = ugolini_group_live_product_grid();
 	$count = $collection ? ugolini_group_collection_count( get_queried_object() ) : substr_count( $grid, 'data-product-card' );
-	$all = '<a class="' . ( $collection ? '' : 'is-active' ) . '" href="' . esc_url( home_url( '/products/' ) ) . '" data-shop-collection="" data-shop-label="">Tutti i prodotti</a>';
 	$brands = '';
 	$categories = array();
 	foreach ( ugolini_group_get_collections() as $term ) {
@@ -366,6 +365,7 @@ function ugolini_group_preview_shop() {
 		if ( in_array( $term->slug, array( 'caviareat', 'luxureat', 'tin-caviar', 'truffleat', 'ugolini-gourmet' ), true ) ) $brands .= '<label><input type="checkbox" value="' . esc_attr( $term->slug ) . '" data-filter-brand data-shop-collection="' . esc_attr( $term->slug ) . '"><span>' . esc_html( $term->name ) . '</span></label>';
 		else $categories[ $term->slug ] = $link;
 	}
+	$all = '<a class="' . ( isset( $categories[ $collection ] ) ? '' : 'is-active' ) . '" href="' . esc_url( home_url( '/products/' ) ) . '" data-shop-collection="" data-shop-label="">Tutti i prodotti</a>';
 	$ordered_categories = '';
 	foreach ( array( 'caviale-e-mare', 'tartufi', 'olio-al-tartufo', 'salse-tartufo', 'sughi', 'pesto', 'salse-funghi', 'marmellate', 'altre-specialita', 'packaging-e-accessori' ) as $slug ) {
 		$ordered_categories .= $categories[ $slug ] ?? '';

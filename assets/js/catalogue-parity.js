@@ -87,7 +87,7 @@ if (shop) {
 	const syncSelection = () => {
 		const slug = selectedSlug();
 		for (const link of categories) {
-			const active = link.dataset.shopCollection === slug;
+			const active = link.dataset.shopCollection === collection;
 			link.classList.toggle('is-active', active);
 			if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
 		}
