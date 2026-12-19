@@ -36,7 +36,7 @@ async function sitemapPaths(type) {
 	return paths;
 }
 const [pages, products] = await Promise.all([sitemapPaths('page'), sitemapPaths('sc_product')]);
-for (const path of ['/', '/products/', '/chi-siamo/', '/b2b/', '/blog/', '/events/', '/galleria/', '/faq/', '/contatti/', '/supporto/']) {
+for (const path of ['/', '/products/', '/chi-siamo/', '/b2b/', '/blog/', '/events/', '/galleria/', '/faq/', '/contatti/', '/supporto/', '/recensioni-verificate/']) {
 	assert.ok(pages.includes(path), `Missing public page: ${path}`);
 }
 for (const path of pages) assert.doesNotMatch(path, /^\/(catalogo|editoriale|checkout|customer-dashboard)\//);

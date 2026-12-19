@@ -70,3 +70,7 @@ foreach ( $native as $id => $product ) {
 }
 check( str_contains( $where, 'post_title LIKE %example%' ) && str_contains( $where, 'Ingredienti' ), 'Keep product and ingredient searches.' );
 echo "Passed: collection searches include linked WordPress products.\n";
+
+$public = ugolini_group_public_page_slugs();
+check( in_array( 'recensioni-verificate', $public, true ), 'Include published reviews in the page sitemap and robots policy.' );
+check( ! array_intersect( array( 'checkout', 'customer-dashboard', 'saved-items' ), $public ), 'Keep transactional pages out of the public routes.' );

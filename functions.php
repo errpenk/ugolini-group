@@ -270,10 +270,19 @@ add_filter( 'redirect_canonical', function ( $redirect ) {
 } );
 add_action( 'template_redirect', function () {
 	$path = trim( wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
-	if ( 'collections/ugolini-products' === $path ) $destination = '/products/';
-	elseif ( 'collections' === $path || 'shop' === $path ) $destination = '/products/';
-	else return;
-	wp_safe_redirect( home_url( $destination ), 301 );
+	if ( in_array( $path, array( 'collections/ugolini-products', 'collections', 'shop' ), true ) ) $destination = home_url( '/products/' );
+	elseif ( is_404() && in_array( $_SERVER['REQUEST_METHOD'] ?? '', array( 'GET', 'HEAD' ), true ) ) {
+		if ( 'catalogo' === $path ) {
+			$destination = home_url( '/products/' );
+		} elseif ( 'gluten-free-sauces-by-ugolini-gourmet-sauces-suitable-for-celiacs' === $path ) {
+			// Use the published translation's current permalink, leaving the English draft intact.
+			$article = get_post( 178 );
+			if ( ! $article || 'post' !== $article->post_type || ! is_post_publicly_viewable( $article ) || $article->post_password ) return;
+			$destination = get_permalink( $article );
+			if ( ! $destination || trim( wp_parse_url( $destination, PHP_URL_PATH ), '/' ) === $path ) return;
+		} else return;
+	} else return;
+	wp_safe_redirect( $destination, 301 );
 	exit;
 }, 0 );
 add_filter( 'the_content', function ( $content ) {
@@ -864,9 +873,9 @@ function ugolini_group_caviareat_editorial_after_details( $html, $block ) {
 }
 add_filter( 'render_block', 'ugolini_group_caviareat_editorial_after_details', 10, 2 );
 
-/** Keep only the eight public editorial pages in the WordPress page sitemap. */
+/** Use the same public routes for robots, metadata and the WordPress page sitemap. */
 function ugolini_group_public_page_slugs() {
-	return array( 'home', 'shop', 'chi-siamo', 'galleria', 'events', 'b2b', 'blog', 'faq', 'contatti', 'supporto', 'privacy-policy', 'cookie-policy', 'termini-e-condizioni', 'spedizioni-e-resi', 'caviale-beluga-huso-huso', 'caviale-beluga-huso-huso-blue-tin', 'caviale-beluga-100-huso-huso' );
+	return array( 'home', 'shop', 'recensioni-verificate', 'chi-siamo', 'galleria', 'events', 'b2b', 'blog', 'faq', 'contatti', 'supporto', 'privacy-policy', 'cookie-policy', 'termini-e-condizioni', 'spedizioni-e-resi', 'caviale-beluga-huso-huso', 'caviale-beluga-huso-huso-blue-tin', 'caviale-beluga-100-huso-huso' );
 }
 
 add_filter( 'wp_sitemaps_posts_query_args', static function( $args, $post_type ) {
@@ -874,7 +883,7 @@ add_filter( 'wp_sitemaps_posts_query_args', static function( $args, $post_type )
 	$ids = array();
 	foreach ( ugolini_group_public_page_slugs() as $slug ) {
 		$page = get_page_by_path( $slug );
-		if ( $page ) $ids[] = $page->ID;
+		if ( $page && ! $page->post_password ) $ids[] = $page->ID;
 	}
 	$ids = array_merge( $ids, wp_list_pluck( ugolini_group_native_beluga_pages(), 'ID' ) );
 	$args['post__in'] = $ids ?: array( 0 );
@@ -996,6 +1005,10 @@ add_action( 'wp_head', static function() {
 		} else {
 			$heroes = array( 'chi-siamo' => 'about/about-hero.jpg', 'galleria' => 'page-heroes/gallery-hero-caviar.jpg', 'events' => 'page-heroes/events.jpg', 'b2b' => 'page-heroes/b2b.jpg', 'blog' => 'page-heroes/blog.jpg', 'faq' => 'page-heroes/faq.jpg', 'contatti' => 'page-heroes/contact.jpg', 'supporto' => 'support/hero.jpg', 'shop' => 'collection-heroes/all.jpg' );
 			if ( isset( $heroes[ $page->post_name ] ) ) $image = get_theme_file_uri( 'assets/images/' . $heroes[ $page->post_name ] );
+		}
+		if ( is_page( 'recensioni-verificate' ) ) {
+			// Use the editable introduction instead of the filter controls or individual reviews.
+			$description = ugolini_card_summary( $page ) ?: get_the_title( $page );
 		}
 		if ( ! $description ) $description = $page->post_excerpt ?: $page->post_content;
 	} elseif ( is_singular( array( 'post', 'ugolini_news' ) ) ) {
