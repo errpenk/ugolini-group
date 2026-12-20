@@ -40,6 +40,18 @@ function ugolini_group_product_schema( $schema ) {
 }
 add_filter( 'surecart/product/json_schema', 'ugolini_group_product_schema' );
 
+/** SureCart skips the script for an empty schema. Check the final data, including any review filters. */
+function ugolini_group_filter_product_snippet( $schema ) {
+	if ( 'Product' === ( $schema['@type'] ?? '' )
+		&& empty( $schema['offers'] )
+		&& empty( $schema['review'] )
+		&& empty( $schema['aggregateRating'] ) ) {
+		return array();
+	}
+	return $schema;
+}
+add_filter( 'surecart/product/json_schema', 'ugolini_group_filter_product_snippet', 99 );
+
 // Keep the legacy article naming convention out of collection names and page blocks.
 add_filter( 'the_content', static fn( $value ) => 'post' === get_post_type() ? str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) : $value );
 add_filter( 'the_title', static fn( $value, $id = 0 ) => $id && 'post' === get_post_type( $id ) ? str_ireplace( 'Ugolini Gourmet', 'Ugolini Group', $value ) : $value, 10, 2 );
