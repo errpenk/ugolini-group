@@ -3,7 +3,7 @@ Theme Name: Ugolini Group
 Theme URI: https://ugolinigroup.com/
 Author: Ugolini Group
 Description: A purpose-built block theme for the Ugolini Group SureCart store.
-Version: 6.67.17
+Version: 6.67.18
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: ugolini-group
@@ -92,7 +92,8 @@ textarea { min-height: 8rem; }
   :where(header, main, footer) :where(button, [role="button"], a):hover svg { transform: scale(1.06); }
   :where(header, main, footer) :where(button, [role="button"], a) svg { transition: transform 180ms var(--ugolini-motion-ease); }
 }
-.ugolini-announcement { height: var(--ugolini-announcement-height); min-height: 32px; display: flex; align-items: center; justify-content: center; padding: 0.45rem var(--wp--style--root--padding-right); font-size: 0.62rem; font-weight: 650; letter-spacing: 0.16em; text-align: center; text-transform: uppercase; white-space: nowrap; overflow: hidden; background: var(--ugolini-tan) !important; color: var(--wp--preset--color--text) !important; }
+.ugolini-announcement { height: var(--ugolini-announcement-height); min-height: 32px; display: flex; align-items: center; justify-content: center; padding: 0.45rem var(--wp--style--root--padding-right); font-size: 0.62rem; font-weight: 650; letter-spacing: 0.16em; text-align: center; text-transform: uppercase; white-space: nowrap; overflow: hidden; color: var(--wp--preset--color--text) !important; }
+body .ugolini-announcement { background: var(--ugolini-tan) !important; }
 .ugolini-announcement p { margin: 0px; }
 .ugolini-site-header { position: relative; z-index: auto; background: var(--wp--preset--color--background); backdrop-filter: none; transition: background-color 220ms, border-color 220ms, color 220ms, backdrop-filter 220ms; }
 .ugolini-header-inner { position: relative; min-height: var(--ugolini-header-height); display: grid; grid-template-columns: auto minmax(0px, 1fr) auto; align-items: center; gap: clamp(1rem, 2vw, 2.25rem); }

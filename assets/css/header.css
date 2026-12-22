@@ -6,7 +6,6 @@
 	align-items: center;
 	justify-content: center;
 	padding: 0.45rem var(--wp--style--root--padding-right);
-	background: var(--ugolini-tan) !important;
 	color: var(--wp--preset--color--text) !important;
 	font-size: 0.62rem;
 	font-weight: 650;
@@ -16,6 +15,8 @@
 	white-space: nowrap;
 	overflow: hidden;
 }
+/* Outrank WordPress preset backgrounds regardless of stylesheet order. */
+body .ugolini-announcement { background: var(--ugolini-tan) !important; }
 .ugolini-announcement p { margin: 0; }
 
 .ugolini-site-header {
