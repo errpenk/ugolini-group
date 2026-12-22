@@ -45,14 +45,14 @@ add_action( 'wp_enqueue_scripts', static function () {
  */
 function ugolini_group_cache_cart_locale( $attributes, $code ) {
 	if ( ( $attributes['id'] ?? '' ) !== 'surecart-i18n-js-after' || strlen( $code ) < 32768 ) return $attributes;
-	if ( ! str_starts_with( ltrim( $code ), '( function( domain, translations )' ) || ! str_contains( $code, 'wp.i18n.setLocaleData' ) ) return $attributes;
+	$attributes['data-locale-cache'] = 'inline';
+	if ( ! str_contains( $code, 'wp.i18n.setLocaleData' ) || ! str_contains( $code, '"surecart"' ) ) return $attributes;
 
 	$uploads = wp_upload_dir();
 	if ( $uploads['error'] ) return $attributes;
 	$name = 'ugolini-surecart-' . substr( hash( 'sha256', $code ), 0, 24 ) . '.js';
 	$file = $uploads['path'] . '/' . $name;
 	if ( ! is_readable( $file ) || filesize( $file ) !== strlen( $code ) ) {
-		if ( ! is_writable( $uploads['path'] ) ) return $attributes;
 		$temp = $file . '.' . wp_generate_uuid4() . '.tmp';
 		if ( file_put_contents( $temp, $code ) !== strlen( $code ) || ! rename( $temp, $file ) ) {
 			wp_delete_file( $temp );
@@ -60,10 +60,14 @@ function ugolini_group_cache_cart_locale( $attributes, $code ) {
 		}
 	}
 	$src = $uploads['url'] . '/' . $name;
-	add_filter( 'wp_template_enhancement_output_buffer', static function ( $html ) use ( $code, $src ) {
-		$inline = '<script id="surecart-i18n-js-after">' . $code . '</script>';
+	$attributes['data-locale-cache'] = 'ready';
+	add_filter( 'wp_template_enhancement_output_buffer', static function ( $html ) use ( $src ) {
+		$start = strpos( $html, '<script id="surecart-i18n-js-after" data-locale-cache="ready">' );
+		if ( false === $start ) return $html;
+		$end = strpos( $html, '</script>', $start );
+		if ( false === $end ) return $html;
 		$tag = wp_get_script_tag( array( 'id' => 'surecart-i18n-js-after', 'src' => $src ) );
-		return str_replace( $inline, $tag, $html );
+		return substr_replace( $html, $tag, $start, $end + 9 - $start );
 	} );
 	return $attributes;
 }
