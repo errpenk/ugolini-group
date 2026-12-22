@@ -35,40 +35,35 @@ add_action( 'wp_enqueue_scripts', static function () {
 		if ( preg_match( '/^[a-z0-9-]+\.css$/i', $name ) && is_readable( $path ) ) wp_style_add_data( $handle, 'path', $path );
 	}
 	add_filter( 'styles_inline_size_limit', static fn( $limit ) => max( $limit, 190000 ) );
+	add_filter( 'wp_inline_script_attributes', 'ugolini_group_cache_cart_locale', 10, 2 );
 }, PHP_INT_MAX );
 
 /**
- * Inspect the final script queue after SureCart attaches the locale. Keep the same handle, dependency
- * and execution order, but cache the public catalog separately from the page.
- * Leave the original inline script intact if the plugin changes or storage fails.
+ * Cache only the locale script WordPress itself generates. Swap it in the block
+ * theme output buffer at the original position, after wp-i18n and before modules.
+ * A changed script tag, unavailable buffer or storage failure leaves it inline.
  */
-add_filter( 'print_scripts_array', static function ( $handles ) {
-	if ( is_front_page() && in_array( 'surecart-i18n', $handles, true ) ) ugolini_group_cache_cart_locale();
-	return $handles;
-}, 100 );
-
-function ugolini_group_cache_cart_locale() {
-	$scripts = wp_scripts();
-	$handle  = 'surecart-i18n';
-	$script  = $scripts->registered[ $handle ] ?? null;
-	$after   = $scripts->get_data( $handle, 'after' );
-	if ( ! $script || $script->src || ! is_array( $after ) || count( $after ) !== 1 ) return;
-	$code = trim( (string) reset( $after ) );
-	if ( strlen( $code ) < 32768 || ! str_starts_with( $code, '( function( domain, translations )' ) || ! str_contains( $code, 'wp.i18n.setLocaleData' ) ) return;
+function ugolini_group_cache_cart_locale( $attributes, $code ) {
+	if ( ( $attributes['id'] ?? '' ) !== 'surecart-i18n-js-after' || strlen( $code ) < 32768 ) return $attributes;
+	if ( ! str_starts_with( ltrim( $code ), '( function( domain, translations )' ) || ! str_contains( $code, 'wp.i18n.setLocaleData' ) ) return $attributes;
 
 	$uploads = wp_upload_dir();
-	if ( $uploads['error'] ) return;
+	if ( $uploads['error'] ) return $attributes;
 	$name = 'ugolini-surecart-' . substr( hash( 'sha256', $code ), 0, 24 ) . '.js';
 	$file = $uploads['path'] . '/' . $name;
 	if ( ! is_readable( $file ) || filesize( $file ) !== strlen( $code ) ) {
-		if ( ! is_writable( $uploads['path'] ) ) return;
+		if ( ! is_writable( $uploads['path'] ) ) return $attributes;
 		$temp = $file . '.' . wp_generate_uuid4() . '.tmp';
 		if ( file_put_contents( $temp, $code ) !== strlen( $code ) || ! rename( $temp, $file ) ) {
 			wp_delete_file( $temp );
-			return;
+			return $attributes;
 		}
 	}
-	$script->src = $uploads['url'] . '/' . $name;
-	$script->ver = null;
-	$scripts->add_data( $handle, 'after', array() );
+	$src = $uploads['url'] . '/' . $name;
+	add_filter( 'wp_template_enhancement_output_buffer', static function ( $html ) use ( $code, $src ) {
+		$inline = '<script id="surecart-i18n-js-after">' . $code . '</script>';
+		$tag = wp_get_script_tag( array( 'id' => 'surecart-i18n-js-after', 'src' => $src ) );
+		return str_replace( $inline, $tag, $html );
+	} );
+	return $attributes;
 }
