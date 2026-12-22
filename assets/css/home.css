@@ -103,7 +103,22 @@ body.admin-bar .ugolini-home-first-screen { min-height: calc(100vh - var(--ugoli
 	.ugolini-pagination > div { flex-wrap: wrap; justify-content: center; }
 }
 .ugolini-news-archive { padding-top: clamp(4rem, 7vw, 7rem); background: var(--wp--preset--color--background); }
-.ugolini-news-banner { height: clamp(10rem, 18vw, 17rem); background: linear-gradient(rgb(0 0 0 / 38%), rgb(0 0 0 / 38%)), url('../images/events/news-banner.jpg') center / cover fixed; }
+.ugolini-news-banner { height: clamp(10rem, 18vw, 17rem); background: linear-gradient(rgb(0 0 0 / 38%), rgb(0 0 0 / 38%)), url('../images/events/news-banner.jpg') center / cover; }
+/* Size the image against the banner on touch screens, where fixed backgrounds can over-zoom. */
+@media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 1025px) and (hover: hover) and (pointer: fine) {
+    .ugolini-news-banner { background-attachment: fixed; }
+  }
+  @media (max-width: 1024px), (pointer: coarse) {
+    @supports (animation-timeline: view()) {
+      .ugolini-news-banner { animation: ugolini-news-parallax linear both; animation-timeline: view(); }
+    }
+  }
+}
+@keyframes ugolini-news-parallax {
+  from { background-position: center 65%; }
+  to { background-position: center 35%; }
+}
 .ugolini-news-archive .ugolini-section-heading { margin-bottom: clamp(2rem, 4vw, 3.5rem); }
 .ugolini-news-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.5rem, 3vw, 3rem); }
 .ugolini-news-card { min-width: 0; }
