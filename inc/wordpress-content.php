@@ -177,3 +177,27 @@ add_action( 'wp_ajax_ugolini_wp_content_import', static function () {
 	check_ajax_referer( 'ugolini_wp_content_import' );
 	wp_send_json_success( ugolini_wp_verify_import() );
 } );
+
+/**
+ * Register the welcome before the public forms script scans the DOM.
+ * The synced pattern owns the dates, media, localized copy, links and form.
+ */
+function ugolini_enqueue_seasonal_welcome() {
+	$pattern = get_page_by_path( 'ugolini-seasonal-welcome', OBJECT, array( 'wp_block' ) );
+	if ( ! $pattern || 'publish' !== $pattern->post_status || '' !== $pattern->post_password || ! trim( $pattern->post_content ) ) return;
+
+	$card = do_blocks( $pattern->post_content );
+	$tags = new WP_HTML_Tag_Processor( $card );
+	if ( ! $tags->next_tag( array( 'class_name' => 'ug-welcome-card' ) ) ) return;
+	$start = strtotime( (string) $tags->get_attribute( 'data-start' ) );
+	$end   = strtotime( (string) $tags->get_attribute( 'data-end' ) );
+	if ( ! $start || time() < $start || time() >= $end ) return;
+
+	$handle = 'ugolini-seasonal-welcome';
+	$css    = 'assets/css/seasonal-welcome.css';
+	$js     = 'assets/js/seasonal-welcome.js';
+	wp_enqueue_style( $handle, get_theme_file_uri( $css ), array( 'ugolini-group-controls' ), filemtime( get_theme_file_path( $css ) ) );
+	wp_enqueue_script( $handle, get_theme_file_uri( $js ), array(), filemtime( get_theme_file_path( $js ) ), true );
+	wp_add_inline_script( $handle, 'window.ugoliniSeasonalWelcome=' . wp_json_encode( $card, JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+}
+add_action( 'wp_enqueue_scripts', 'ugolini_enqueue_seasonal_welcome', 1 );

@@ -1,0 +1,169 @@
+html:has(.ug-welcome[open]), body:has(.ug-welcome[open]) {
+	overflow: hidden !important;
+	overscroll-behavior: none;
+}
+dialog.ug-welcome {
+	--welcome-limit: 92svh;
+	--welcome-photo: 0px;
+	--wine: var(--wp--preset--color--brand);
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	padding: 0;
+	width: min(950px, 92vw);
+	max-width: none;
+	max-height: var(--welcome-limit);
+	overflow: clip;
+	overscroll-behavior: none;
+	border: 0;
+	border-radius: 22px;
+	background: var(--wp--preset--color--background);
+	color: var(--wp--preset--color--text);
+	box-shadow: 0 24px 80px #17171440;
+}
+.ug-welcome::backdrop { background: rgb(21 15 13 / 58%); backdrop-filter: blur(5px); }
+.ug-welcome-card {
+	display: grid;
+	grid-template-columns: 58% 42%;
+	max-height: var(--welcome-limit);
+}
+.ug-welcome-card > img {
+	display: block;
+	width: 100%;
+	min-height: 0;
+	height: 100%;
+	max-height: var(--welcome-limit);
+	object-fit: cover;
+}
+.ug-welcome-copy {
+	align-self: center;
+	min-width: 0;
+	min-height: 0;
+	max-height: calc(var(--welcome-limit) - var(--welcome-photo));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 32px 9% 22px;
+	text-align: center;
+}
+.ug-welcome-kicker {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 15px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: .19em;
+	text-transform: uppercase;
+	color: var(--wine);
+}
+.ug-welcome-kicker::before, .ug-welcome-kicker::after {
+	content: "";
+	width: 32px;
+	height: 1px;
+	background: var(--ugolini-tan);
+}
+.ug-welcome-copy h2 {
+	margin: 12px 0 14px;
+	color: var(--wine);
+	font-size: clamp(36px, 4.5vw, 52px);
+	font-weight: 400;
+	line-height: 1.08;
+	letter-spacing: -.025em;
+	text-transform: none;
+}
+#ug-welcome-intro {
+	margin: 0 auto;
+	font-size: 17px;
+	line-height: 1.45;
+	text-wrap: balance;
+}
+.ug-welcome-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	margin: 22px 0 16px;
+}
+.ug-welcome .ug-welcome-actions a, .ug-welcome .ug-welcome-email button {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	min-height: 44px;
+	min-width: 0;
+	margin: 0;
+	padding: 6px 10px;
+	border: 1px solid var(--wine);
+	border-radius: 999px;
+	color: var(--wine);
+	font: 600 15px/1.2 var(--wp--preset--font-family--interface);
+	letter-spacing: 0;
+	text-decoration: none;
+	text-transform: none;
+	transition: color .18s, background-color .18s;
+}
+.ug-welcome .ug-welcome-email button, .ug-welcome .ug-welcome-actions a:is(:hover, :focus-visible) {
+	color: white;
+	background: var(--wine);
+}
+.ug-welcome .ug-welcome-email button { padding-inline: 23px; }
+.ug-welcome .ug-welcome-email button:hover { background: var(--wp--preset--color--brand-dark); }
+.ug-welcome .ugolini-newsletter-form { margin: 0; gap: 10px; }
+.ug-welcome .ugolini-newsletter-form > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ug-welcome .ugolini-newsletter-form > .ug-welcome-email { grid-template-columns: minmax(0, 1fr) auto; }
+.ug-welcome label { min-width: 0; }
+.ug-welcome .ugolini-newsletter-form input:not([type="checkbox"]) {
+	box-sizing: border-box;
+	font-size: 16px;
+	border-color: #bfb3a8;
+	border-radius: 12px;
+	background: #fffaf6;
+}
+.ug-welcome .ugolini-form-trap { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.ug-welcome .ugolini-newsletter-consent { font-size: 13px; accent-color: var(--wine); }
+.ug-welcome .ugolini-form-status { margin: 0; font-size: 14px; }
+.ug-welcome .ugolini-form-status:empty { display: none; }
+.ug-welcome .ugolini-footer-social { margin: 12px 0 0; gap: 8px; justify-content: center; }
+.ug-welcome .ugolini-footer-social a { width: 40px; height: 40px; border-radius: 50%; color: var(--wine); }
+.ug-welcome .ugolini-footer-social a:hover { background: var(--wp--preset--color--brand-light); }
+.ug-welcome .ug-welcome-close {
+	position: absolute;
+	z-index: 1;
+	top: 12px;
+	right: 12px;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	color: white;
+	background: #17171480;
+	border-radius: 50%;
+	border: 1px solid #ffffff80;
+	font: 300 28px/1 system-ui;
+	cursor: pointer;
+}
+.ug-welcome .ug-welcome-close:hover { background: var(--wine); }
+.ug-welcome .ug-welcome-close:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+@media (max-width: 900px), (max-height: 565px) {
+	.ug-welcome-copy { padding: 18px 5% 10px; }
+	.ug-welcome-copy h2 { margin: 8px 0 10px; font-size: 36px; }
+	#ug-welcome-intro { font-size: 16px; line-height: 1.35; }
+	.ug-welcome-actions { margin: 16px 0 12px; }
+	.ug-welcome .ugolini-footer-social { margin-top: 6px; }
+	.ug-welcome .ug-welcome-email button { padding-inline: 15px; }
+}
+@media (max-width: 720px) and (orientation: portrait), (max-width: 560px) {
+	dialog.ug-welcome { width: min(430px, 94vw); --welcome-photo: clamp(68px, 92svh - 440px, 24svh); border-radius: 18px; }
+	.ug-welcome-card { grid-template-columns: 1fr; }
+	.ug-welcome-card > img { grid-row: 1; height: var(--welcome-photo); object-position: center 56%; }
+}
+@media (max-width: 720px) {
+	.ug-welcome .ug-welcome-actions a { padding-inline: 3px; font-size: clamp(12px, 3.65vw, 14px); }
+}
+@media (max-height: 460px) {
+	.ug-welcome-kicker { display: none; }
+	.ug-welcome-copy { padding-block: 10px 6px; }
+	.ug-welcome-copy h2 { font-size: 28px; margin: 0 0 6px; }
+	#ug-welcome-intro { font-size: 14px; line-height: 1.25; }
+	.ug-welcome-actions { margin: 8px 0; }
+	.ug-welcome .ugolini-newsletter-form { gap: 6px; }
+}
