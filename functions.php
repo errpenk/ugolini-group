@@ -326,6 +326,23 @@ function ugolini_card_price( $id ) {
 	return null === $amount ? null : \SureCart\Support\Currency::maybeConvertAmount( $amount, $product->initial_price->currency ?? null );
 }
 
+/** Read a starting price and its purchase conditions from the independent page. */
+function ugolini_native_starting_price( $content ) {
+	if ( ! class_exists( 'DOMDocument' ) || ! str_contains( $content, 'preview-product-price' ) ) return null;
+
+	$dom = new DOMDocument();
+	$dom->loadHTML( '<?xml encoding="utf-8"?>' . $content, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
+	$xpath = new DOMXPath( $dom );
+	$node = $xpath->query( '//*[contains(@class,"preview-product-summary")]/p[contains(concat(" ",normalize-space(@class)," ")," preview-product-price ")]' )->item( 0 );
+	if ( ! $node ) return null;
+
+	// Leave fixed-format offers and external purchase links on their existing card flow.
+	$label = trim( preg_replace( '/\s+/u', ' ', $node->textContent ) );
+	if ( ! preg_match( '/^Da (\d+(?:\.\d{3})*)(?:,(\d{2}))? *€/iu', $label, $match ) ) return null;
+	$price = (float) ( str_replace( '.', '', $match[1] ) . '.' . ( $match[2] ?? '00' ) );
+	return array( $price, $label );
+}
+
 /** Render published SureCart products before JavaScript runs, including on phones. */
 function ugolini_group_live_product_grid( $collection = '', $product_ids = array(), $related = false ) {
 	$args = array( 'post_type' => 'sc_product', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' );
@@ -336,6 +353,7 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 	$html = '';
 	$seen = array();
 	$native = ugolini_group_native_beluga_products();
+	$native_category = get_term_by( 'slug', 'caviale-e-mare', 'sc_collection' );
 	$posts = get_posts( $args );
 	if ( ! $product_ids ) $posts = array_merge( $posts, ugolini_group_native_beluga_pages() );
 	foreach ( $posts as $post ) {
@@ -345,7 +363,10 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 		$seen[ $key ] = true;
 		$terms = get_the_terms( $post, 'sc_collection' );
 		$terms = is_array( $terms ) ? $terms : array();
-		if ( isset( $native[ $post->ID ] ) ) $terms = array( (object) array( 'name' => $native[ $post->ID ][2], 'slug' => $native[ $post->ID ][1] ), (object) array( 'name' => 'Caviale e mare', 'slug' => 'caviale-e-mare' ) );
+		if ( isset( $native[ $post->ID ] ) ) {
+			$terms = array( (object) array( 'name' => $native[ $post->ID ][2], 'slug' => $native[ $post->ID ][1] ) );
+			if ( $native_category ) $terms[] = $native_category;
+		}
 		$names = implode( ' | ', wp_list_pluck( $terms, 'name' ) );
 		$term_slugs = wp_list_pluck( $terms, 'slug' );
 		$slugs = implode( '|', $term_slugs );
@@ -353,7 +374,8 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 		$link = get_permalink( $post );
 		$image = get_the_post_thumbnail_url( $post, 'large' );
 		if ( ! $image && isset( $native[ $post->ID ] ) && preg_match( '~<img\b[^>]*\bsrc="([^"]+)"~', $post->post_content, $match ) ) $image = html_entity_decode( $match[1], ENT_QUOTES );
-		$price = isset( $native[ $post->ID ] ) ? 0 : ugolini_card_price( $post->ID );
+		$starting_price = isset( $native[ $post->ID ] ) ? ugolini_native_starting_price( $post->post_content ) : null;
+		$price = isset( $native[ $post->ID ] ) ? ( $starting_price[0] ?? 0 ) : ugolini_card_price( $post->ID );
 		$price_label = null === $price ? __( 'Esaurito', 'ugolini-group' ) : ( $price > 0 ? number_format( $price, 2, ',', '.' ) . ' €' : 'Prezzo su richiesta' );
 		$html .= '<article class="ugolini-product-card preview-product-card" data-product-card data-name="' . esc_attr( strtolower( $name ) ) . '" data-collections="' . esc_attr( $slugs ) . '" data-price="' . esc_attr( $price ?: '' ) . '"' . ( $collection && ! in_array( $collection, $term_slugs, true ) ? ' hidden' : '' ) . '>';
 		$html .= '<a class="preview-product-media" href="' . esc_url( $link ) . '">' . ( $image ? '<img src="' . esc_url( $image ) . '" alt="' . esc_attr( $name ) . '" loading="lazy">' : '<span aria-hidden="true"></span>' );
@@ -362,7 +384,7 @@ function ugolini_group_live_product_grid( $collection = '', $product_ids = array
 			$html .= '<span class="ugolini-related-overlay" aria-hidden="true"><strong>' . esc_html( $name ) . '</strong><span>' . esc_html( $description ?: 'Scopri il prodotto' ) . '</span></span>';
 		}
 		$html .= '</a>';
-		$display_price = esc_html( 651 === $post->ID ? 'Prezzo su Amazon' : $price_label );
+		$display_price = esc_html( $starting_price[1] ?? ( 651 === $post->ID ? 'Prezzo su Amazon' : $price_label ) );
 		if ( null === $price ) $display_price = '<span class="ug-stock-badge">' . $display_price . '</span>';
 		$html .= '<p class="ugolini-product-card-meta">' . esc_html( $names ) . '</p><h3><a href="' . esc_url( $link ) . '">' . esc_html( $name ) . '</a></h3><p class="preview-product-price">' . $display_price . '</p><a class="preview-quick-view" href="' . esc_url( $link ) . '">Vista prodotto</a></article>';
 	}
@@ -1478,7 +1500,7 @@ add_filter( 'script_loader_src', function ( $src, $handle ) {
 	return add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/' . $file ) ), get_theme_file_uri( 'assets/js/' . $file ) );
 }, 1000, 2 );
 
-/** These enquiry products are WordPress pages, with no commerce product or price. */
+/** Independent WordPress pages manage their own purchasing terms. */
 function ugolini_group_native_beluga_products() {
 	return array(
 		651 => array( 'caviale-beluga-huso-huso', 'caviareat', 'CaviarEat' ),

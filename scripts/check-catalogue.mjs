@@ -68,7 +68,17 @@ function catalogue(html, path) {
 	return { cards, matching };
 }
 const all = catalogue(shop, '/products/').cards;
-catalogue(freshShop, '/products/');
+const live = catalogue(freshShop, '/products/').cards;
+const categories = new Set([...freshShop.matchAll(/<a\b[^>]*\bdata-shop-collection="([^"]+)"/g)].map(match => match[1]));
+assert.ok(categories.size, 'Missing category tabs');
+for (const [path, terms] of live) {
+	assert.ok(terms.some(term => categories.has(term)), `No category tab covers ${path}`);
+}
+for (const slug of categories) {
+	const path = `/collections/${slug}/`;
+	const { matching } = catalogue(await get(path + fresh), path);
+	assert.deepEqual(matching, members(live, slug), `${slug}: filtered URLs differ from shop`);
+}
 for (const [slug, html] of [['caviareat', caviar], ['sughi', sughi]]) {
 	const { matching } = catalogue(html, `/collections/${slug}/`);
 	assert.deepEqual(matching, members(all, slug), `${slug}: filtered URLs differ from shop`);
