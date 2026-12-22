@@ -90,7 +90,7 @@ body.admin-bar .ugolini-home-first-screen { min-height: calc(100vh - var(--ugoli
 .ugolini-deal-rail .preview-quick-view { display: none; }
 
 /* Shared Home / archive event deck: flyer first, editorial detail second. */
-.ugolini-home-events { background: var(--wp--preset--color--beige); }
+.ugolini-home-events { background: var(--wp--preset--color--white); }
 .ugolini-events-archive { background: var(--wp--preset--color--background); }
 [data-paginate] > [hidden] { display: none !important; }
 .ugolini-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 2rem; font-family: var(--wp--preset--font-family--interface); }
