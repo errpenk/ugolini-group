@@ -233,12 +233,7 @@ add_filter( 'render_block_core/cover', static function ( $html, $block ) {
 	return $html;
 }, 20, 2 );
 
-/** Start the visible hero request before the browser reaches the page body. */
-add_action( 'wp_head', static function () {
-	if ( ! is_front_page() ) return;
-	$large = esc_url( get_theme_file_uri( 'assets/images/home-hero-ugolini.jpeg' ) );
-	echo '<link rel="preload" as="image" href="' . $large . '" fetchpriority="high">' . "\n";
-} );
+require_once __DIR__ . '/inc/home-performance.php';
 
 /** Keep the catalogue image current when the B2B pattern is saved in a page. */
 add_filter( 'render_block_core/cover', function ( $html, $block ) {
