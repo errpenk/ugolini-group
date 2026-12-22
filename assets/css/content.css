@@ -120,3 +120,16 @@
 .ugolini-review-card blockquote { margin: 0 0 2rem; font-family: var(--wp--preset--font-family--display); font-size: clamp(1.35rem, 2vw, 2rem); line-height: 1.2; }
 .ugolini-review-card figcaption { display: flex; flex-direction: column; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .ugolini-review-card figcaption span { color: var(--wp--preset--color--secondary-text); }
+
+/* Use a single transparent master on dark brand panels. */
+.ugolini-home-brand-grid .ugolini-home-brand img,
+.ugolini-legal-band img,
+.ugolini-brand-hero-logo { filter: brightness(0) invert(1); }
+
+/* Keep artwork out of the photographic crop, blur and title overlap. */
+body img[src*="-news-mark"] { object-fit: contain !important; background: #000; }
+.ugolini-single-hero > .wp-block-post-featured-image:has(img[src*="-news-mark"])::after { display: none; }
+.single-ugolini_news .ugolini-single-hero:has(img[src*="-news-mark"]) .ugolini-single-hero__copy {
+  margin-top: 0 !important;
+  padding-top: clamp(1.5rem, 3vw, 3rem);
+}
