@@ -62,8 +62,10 @@ function ugolini_group_cache_cart_locale( $attributes, $code ) {
 	$src = $uploads['url'] . '/' . $name;
 	$attributes['data-locale-cache'] = 'ready';
 	add_filter( 'wp_template_enhancement_output_buffer', static function ( $html ) use ( $src ) {
-		$start = strpos( $html, '<script id="surecart-i18n-js-after" data-locale-cache="ready">' );
-		if ( false === $start ) return $html;
+		// The HTML tag processor can prepend attributes, so accept either order.
+		$pattern = '~<script (?=[^>]*\bid="surecart-i18n-js-after")(?=[^>]*\bdata-locale-cache="ready")[^>]*>~';
+		if ( ! preg_match( $pattern, $html, $match, PREG_OFFSET_CAPTURE ) ) return $html;
+		$start = $match[0][1];
 		$end = strpos( $html, '</script>', $start );
 		if ( false === $end ) return $html;
 		$tag = wp_get_script_tag( array( 'id' => 'surecart-i18n-js-after', 'src' => $src ) );
