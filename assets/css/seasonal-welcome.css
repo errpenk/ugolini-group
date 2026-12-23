@@ -24,7 +24,7 @@ dialog.ug-welcome {
 .ug-welcome::backdrop { background: rgb(21 15 13 / 58%); backdrop-filter: blur(5px); }
 .ug-welcome-card {
 	display: grid;
-	grid-template-columns: 58% 42%;
+	grid-template-columns: 58% minmax(0, 1fr);
 	max-height: var(--welcome-limit);
 }
 .ug-welcome-card > img {
