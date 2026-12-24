@@ -9,36 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Complete SureCart's structured data for the two Ugolini pantry products. */
-function ugolini_group_product_schema( $schema ) {
-	if ( ! is_singular( 'sc_product' ) || ! in_array( get_post_field( 'post_name', get_queried_object_id() ), array( 'crema-funghi-porcini', 'bruschetta-piccantina' ), true ) ) return $schema;
-
-	$brand = array( '@type' => 'Brand', 'name' => 'Ugolini Group' );
-	$policy = array(
-		'@type'                => 'MerchantReturnPolicy',
-		'applicableCountry'    => 'IT',
-		'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
-		'merchantReturnDays'   => 14,
-		'returnMethod'         => 'https://schema.org/ReturnByMail',
-		'returnFees'           => 'https://schema.org/ReturnShippingFees',
-		'url'                  => home_url( '/spedizioni-e-resi/' ),
-	);
-	$schema['brand'] = $brand;
-	$variants = isset( $schema['hasVariant'] ) ? $schema['hasVariant'] : array( $schema );
-	foreach ( $variants as &$variant ) {
-		$variant['brand'] = $brand;
-		if ( empty( $variant['description'] ) && ! empty( $schema['description'] ) ) $variant['description'] = $schema['description'];
-		if ( ! empty( $variant['offers'] ) ) {
-			foreach ( $variant['offers'] as &$offer ) $offer['hasMerchantReturnPolicy'] = $policy;
-			unset( $offer );
-		}
-	}
-	unset( $variant );
-	if ( isset( $schema['hasVariant'] ) ) $schema['hasVariant'] = $variants;
-	else $schema = $variants[0];
-	return $schema;
-}
-add_filter( 'surecart/product/json_schema', 'ugolini_group_product_schema' );
+require_once __DIR__ . '/inc/product-schema.php';
 
 /** SureCart skips the script for an empty schema. Check the final data, including any review filters. */
 function ugolini_group_filter_product_snippet( $schema ) {
@@ -400,7 +371,7 @@ function ugolini_group_preview_shop() {
 	$categories = array();
 	foreach ( ugolini_group_get_collections() as $term ) {
 		$link = '<a class="' . ( $collection === $term->slug ? 'is-active' : '' ) . '" href="' . esc_url( get_term_link( $term ) ) . '" data-shop-collection="' . esc_attr( $term->slug ) . '" data-shop-label="' . esc_attr( strtolower( $term->name ) ) . '">' . esc_html( $term->name ) . '</a>';
-		if ( in_array( $term->slug, array( 'caviareat', 'luxureat', 'tin-caviar', 'truffleat', 'ugolini-gourmet' ), true ) ) $brands .= '<label><input type="checkbox" value="' . esc_attr( $term->slug ) . '" data-filter-brand data-shop-collection="' . esc_attr( $term->slug ) . '"><span>' . esc_html( $term->name ) . '</span></label>';
+		if ( ugolini_is_brand_collection( $term ) ) $brands .= '<label><input type="checkbox" value="' . esc_attr( $term->slug ) . '" data-filter-brand data-shop-collection="' . esc_attr( $term->slug ) . '"><span>' . esc_html( $term->name ) . '</span></label>';
 		// Editors can see empty terms in WordPress, but the shop only lists published products.
 		elseif ( $term->count > 0 || ugolini_group_native_beluga_pages( $term->slug ) ) $categories[ $term->slug ] = $link;
 	}
@@ -533,6 +504,10 @@ function ugolini_group_register_pattern_categories() {
 	register_block_style( 'core/button', array( 'name' => 'outline-light', 'label' => __( 'Outline light', 'ugolini-group' ) ) );
 }
 add_action( 'init', 'ugolini_group_register_pattern_categories' );
+
+function ugolini_is_brand_collection( $term ) {
+	return in_array( $term->slug, array( 'caviareat', 'luxureat', 'tin-caviar', 'truffleat', 'ugolini-gourmet' ), true );
+}
 
 /**
  * Return SureCart collection terms for live navigation and discovery.
