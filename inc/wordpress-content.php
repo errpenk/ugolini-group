@@ -114,14 +114,27 @@ add_action( 'add_meta_boxes_ugolini_event', static function () {
 		wp_nonce_field( 'ugolini_event_fields', 'ugolini_event_nonce' );
 		$event = get_post_meta( $post->ID, '_ugolini_event', true );
 		foreach ( array( 'startDate' => 'Data inizio', 'endDate' => 'Data fine', 'location' => 'Luogo', 'lead' => 'Introduzione', 'highlight' => 'In evidenza', 'detailMeta' => 'Dettagli data e luogo', 'detailTitle' => 'Titolo dettaglio', 'galleryId' => 'ID galleria' ) as $key => $label ) echo '<p><label>' . esc_html( $label ) . '<br><input class="widefat" name="ugolini_event[' . esc_attr( $key ) . ']" value="' . esc_attr( $event[ $key ] ?? '' ) . '"' . ( str_ends_with( $key, 'Date' ) ? ' type="date"' : '' ) . '></label></p>';
+		echo '<p><label>Marchi (uno per riga)<br><textarea class="widefat" rows="4" name="ugolini_event[brands]">' . esc_textarea( implode( "\n", (array) ( $event['brands'] ?? array() ) ) ) . '</textarea></label></p>';
+		echo '<p><label>Testo alternativo dell’immagine<br><input class="widefat" name="ugolini_event[alt]" value="' . esc_attr( $event['alt'] ?? '' ) . '"></label></p>';
 	}, 'ugolini_event', 'normal' );
 } );
 add_action( 'save_post_ugolini_event', static function ( $id ) {
 	if ( ! current_user_can( 'edit_post', $id ) || ! isset( $_POST['ugolini_event_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ugolini_event_nonce'] ) ), 'ugolini_event_fields' ) || wp_is_post_revision( $id ) ) return;
 	$event = get_post_meta( $id, '_ugolini_event', true ) ?: array();
-	foreach ( array( 'startDate', 'endDate', 'location', 'lead', 'highlight', 'detailMeta', 'detailTitle', 'galleryId' ) as $key ) $event[ $key ] = sanitize_text_field( wp_unslash( $_POST['ugolini_event'][ $key ] ?? '' ) );
-	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['startDate'] ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['endDate'] ) || $event['endDate'] < $event['startDate'] ) return;
-	update_post_meta( $id, '_ugolini_event', $event );
+	$fields = wp_unslash( $_POST['ugolini_event'] ?? array() );
+	if ( ! is_array( $event ) || ! is_array( $fields ) || ! $fields ) return;
+	foreach ( array( 'startDate', 'endDate', 'location', 'lead', 'highlight', 'detailMeta', 'detailTitle', 'galleryId', 'alt' ) as $key ) {
+		if ( ! is_string( $fields[ $key ] ?? null ) ) continue;
+		$value = sanitize_text_field( $fields[ $key ] );
+		// Leave an absent image description unset so the event title remains its fallback.
+		if ( 'alt' !== $key || '' !== $value || isset( $event['alt'] ) ) $event[ $key ] = $value;
+	}
+	if ( is_string( $fields['brands'] ?? null ) ) {
+		$brands = array_map( 'sanitize_text_field', preg_split( '/\r\n|\r|\n/', $fields['brands'] ) );
+		$event['brands'] = array_values( array_filter( $brands, 'strlen' ) );
+	}
+	if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['startDate'] ?? '' ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $event['endDate'] ?? '' ) || $event['endDate'] < $event['startDate'] ) return;
+	update_post_meta( $id, '_ugolini_event', wp_slash( $event ) );
 } );
 
 function ugolini_wp_import_styles() {

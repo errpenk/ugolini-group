@@ -1006,7 +1006,6 @@ add_action( 'wp_head', static function() {
 		'shop'                 => 'Esplora le collezioni Ugolini Group: salse, sughi, pesti, tartufi, caviale e altre specialità italiane.',
 		'chi-siamo'            => 'Conosci la storia, la famiglia e la passione per la gastronomia italiana che guidano Ugolini Group.',
 		'galleria'             => 'Esplora la galleria aziendale Ugolini Group: foto e video dagli eventi, dalle fiere internazionali e dal mondo dei nostri brand.',
-		'events'               => 'Scopri gli eventi e le novità di Ugolini Group, LuxurEat, Truffleat e Caviareat.',
 		'b2b'                  => 'Scopri le specialità Ugolini Group per professionisti, distributori e partner commerciali.',
 		'blog'                 => 'Leggi gli articoli Ugolini Group su ingredienti, cucina, ricette e specialità italiane.',
 		'faq'                  => 'Trova risposte alle domande frequenti su prodotti, ordini, spedizioni e assistenza Ugolini Group.',
@@ -1029,9 +1028,11 @@ add_action( 'wp_head', static function() {
 		$description = $descriptions[ $page->post_name ] ?? '';
 		if ( is_page( 'events' ) && ( $event = ugolini_group_requested_event() ) ) {
 			$url = ugolini_group_event_url( $event );
-			$description = $event['description'];
+			$description = trim( $event['description'] ) ?: ( $event['detailTitle'] ?? $event['title'] );
 			$image = ugolini_group_event_image_url( $event );
 		} else {
+			// The archive's editable introduction precedes dynamic event and news shortcodes.
+			if ( is_page( 'events' ) ) $description = trim( $page->post_excerpt ) ?: ( ugolini_card_summary( $page ) ?: get_the_title( $page ) );
 			$heroes = array( 'chi-siamo' => 'about/about-hero.jpg', 'galleria' => 'page-heroes/gallery-hero-caviar.jpg', 'events' => 'page-heroes/events.jpg', 'b2b' => 'page-heroes/b2b.jpg', 'blog' => 'page-heroes/blog.jpg', 'faq' => 'page-heroes/faq.jpg', 'contatti' => 'page-heroes/contact.jpg', 'supporto' => 'support/hero.jpg', 'shop' => 'collection-heroes/all.jpg' );
 			if ( isset( $heroes[ $page->post_name ] ) ) $image = get_theme_file_uri( 'assets/images/' . $heroes[ $page->post_name ] );
 		}
@@ -1039,7 +1040,7 @@ add_action( 'wp_head', static function() {
 			// Use the editable introduction instead of the filter controls or individual reviews.
 			$description = ugolini_card_summary( $page ) ?: get_the_title( $page );
 		}
-		if ( ! $description ) $description = $page->post_excerpt ?: $page->post_content;
+		if ( ! $description && ! is_page( 'events' ) ) $description = $page->post_excerpt ?: $page->post_content;
 	} elseif ( is_singular( array( 'post', 'ugolini_news' ) ) ) {
 		$post = get_queried_object();
 		$url = get_permalink( $post );
