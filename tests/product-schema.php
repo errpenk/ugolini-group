@@ -18,6 +18,7 @@ foreach ( array(
 }
 echo "Passed: SureCart product snippets.\n";
 
+function do_action( ...$args ) {}
 function is_singular( $type ) { return 'sc_product' === $type; }
 function get_the_terms( $id, $taxonomy ) { return array( (object) array( 'slug' => 'luxureat', 'name' => 'Test Brand' ) ); }
 function get_transient( $key ) { return $GLOBALS['rates']; }
@@ -29,7 +30,7 @@ $rates = array(
 	array( 'type' => 'amount', 'currency' => 'EUR', 'min_amount' => 50, 'cost' => 0 ),
 );
 $reviews_page = (object) array(
-	'post_status' => 'publish', 'post_password' => '', 'url' => 'https://example.test/terms/',
+	'ID' => 80, 'post_status' => 'publish', 'post_password' => '', 'url' => 'https://example.test/terms/',
 	'post_content' => '<h2>Recesso entro 8 giorni</h2><p>Le spese di restituzione sono a carico del cliente.</p>',
 );
 $test_product = (object) array( 'variants' => (object) array( 'data' => array( (object) array( 'id' => 'x', 'weight' => 1000, 'weight_unit' => 'g' ) ) ) );
@@ -56,3 +57,22 @@ check( ! ugolini_schema_return_policy( array(), 'IT' ), 'Never assume a return w
 check( 3 === ugolini_schema_delivery_time( 'Preparazione 0-1 giorni. Trasporto 2–3 giorni.' )['transitTime']['maxValue'], 'Read published timing.' );
 check( 1234.56 === ugolini_schema_euros( '1.234,56 € · 1 kg' ) && ! ugolini_schema_euros( 'Da 1.234,56 €' ) && ! ugolini_schema_euros( 'Prezzo esterno' ), 'Only use concrete WP prices.' );
 echo "Passed: offer policies, variants, pricing and shipping.\n";
+
+function strip_shortcodes( $text ) { return $text; }
+function wp_trim_words( $text, $limit, $more ) { return $text; }
+$reviews_page->post_content .= '<p>Preparazione 0–1 giorni lavorativi, trasporto 1–2 giorni lavorativi.</p>';
+$native_page = (object) array(
+	'ID' => array_key_first( ugolini_group_native_beluga_products() ), 'post_title' => 'Sample', 'post_type' => 'page',
+	'post_excerpt' => '', 'url' => 'https://example.test/item/',
+	'post_content' => '<img data-gallery-main src="https://example.test/test.jpg"><div class="preview-product-summary">
+	<p class="ugolini-product-card-meta">Test</p><p class="preview-product-price">Da 12,00 € · Solo su prenotazione</p>
+	<p>This is a descriptive sentence long enough for the product.</p>
+	<table><tbody><tr><th>75 g</th><td>12,00 €</td></tr><tr><th>1 kg</th><td>33,00 €</td></tr>
+	<tr><th>2 kg</th><td>100,00 €</td></tr></tbody></table><a href="mailto:test@example.test">Contact</a></div>',
+);
+$native = ugolini_native_product_schema( $native_page );
+check( array( 4, 9, 0 ) === array_map( fn( $o ) => $o['shippingDetails']['shippingRate']['value'], $native['offers'] ), 'The same store rates apply to email orders.' );
+check( 2 === $native['offers'][0]['shippingDetails']['deliveryTime']['transitTime']['maxValue'] && 'https://schema.org/PreOrder' === $native['offers'][0]['availability'], 'Read delivery times and preorder state.' );
+$native_page->post_content = str_replace( 'mailto:', 'https://', $native_page->post_content );
+check( ! ugolini_native_product_schema( $native_page ), 'Do not publish an email offer for an external seller.' );
+echo "Passed: WordPress email offers and external sales.\n";

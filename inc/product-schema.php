@@ -15,6 +15,7 @@ function ugolini_schema_brand( $id ) {
 function ugolini_schema_terms() {
 	$page = get_page_by_path( 'spedizioni-e-resi' );
 	if ( ! $page || 'publish' !== $page->post_status || $page->post_password ) return array();
+	do_action( 'litespeed_tag_add_post', $page->ID );
 	$html = $page->post_content;
 	if ( str_contains( $html, '<!-- wp:pattern ' ) ) {
 		$html = serialize_blocks( resolve_pattern_blocks( parse_blocks( $html ) ) );
@@ -58,8 +59,20 @@ function ugolini_schema_return_policy( $terms, $country ) {
 	return $policy;
 }
 
+// Invalidate both the short-lived rate cache and affected HTML after a store settings edit.
+add_filter( 'rest_request_after_callbacks', static function ( $response, $handler, $request ) {
+	if ( in_array( $request->get_method(), array( 'POST', 'PUT', 'PATCH', 'DELETE' ), true )
+		&& preg_match( '~^/surecart/v1/shipping_(?:rates|profiles|zones|protocol|methods)(?:/|$)~', $request->get_route() )
+		&& ! is_wp_error( $response ) && current_user_can( 'manage_sc_shop_settings' ) ) {
+		delete_transient( 'ugolini_schema_shipping_rates' );
+		do_action( 'litespeed_purge', 'ugolini_shipping' );
+	}
+	return $response;
+}, 10, 3 );
+
 /** One shared read of the store's nationwide shipping zone, never a request per variant. */
 function ugolini_schema_shipping_rates() {
+	do_action( 'litespeed_tag_add', 'ugolini_shipping' );
 	$key = 'ugolini_schema_shipping_rates';
 	$cached = get_transient( $key );
 	if ( is_array( $cached ) ) return $cached;
@@ -194,7 +207,12 @@ function ugolini_schema_euros( $text ) {
 	return $amount > 0 ? $amount : null;
 }
 
-/** Email orders have public prices but no SureCart checkout or guaranteed shipping rate. */
+function ugolini_schema_format_grams( $text ) {
+	if ( ! preg_match( '/(?:^|\s)(\d+(?:,\d+)?)\s*(kg|g|gr)\b/iu', $text, $match ) ) return null;
+	return ugolini_schema_grams( str_replace( ',', '.', $match[1] ), 'kg' === strtolower( $match[2] ) ? 'kg' : 'g' );
+}
+
+/** Read the independent page's prices and use the store tariffs for email orders. */
 function ugolini_native_product_schema( $page ) {
 	if ( ! class_exists( 'DOMDocument' ) || ! $page->post_content ) return array();
 	$dom = new DOMDocument();
@@ -219,7 +237,11 @@ function ugolini_native_product_schema( $page ) {
 	}
 	$terms = ugolini_schema_terms();
 	$policy = ugolini_schema_return_policy( $terms, 'IT' );
+	$rates = ugolini_schema_shipping_rates();
 	foreach ( $offers as &$offer ) {
+		$grams = ugolini_schema_format_grams( $offer['name'] ?? $label );
+		$shipping = ugolini_schema_shipping( $offer, $rates, $grams, $terms );
+		if ( $shipping ) $offer['shippingDetails'] = $shipping;
 		if ( preg_match( '/su prenotazione/iu', $label ) ) $offer['availability'] = 'https://schema.org/PreOrder';
 		if ( $policy ) $offer['hasMerchantReturnPolicy'] = $policy;
 	}
