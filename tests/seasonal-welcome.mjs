@@ -13,6 +13,7 @@ const visit = ({ now = start, type = 'navigate', referrer = '', session = new Ma
 		setAttribute() {}, append() {}, remove() { this.removed = true; },
 		addEventListener(name, fn) { events[name] = fn; },
 		showModal() { this.open = true; },
+		focus() { assert.equal(this.open, true); this.focused = true; },
 		close() { this.open = false; events.close(); }
 	};
 	const window = {
@@ -40,6 +41,7 @@ const visit = ({ now = start, type = 'navigate', referrer = '', session = new Ma
 const session = new Map();
 const first = visit({session});
 assert.equal(first.dialog.open, true);
+assert.equal(first.dialog.focused, true);
 assert.ok(!visit({session}).dialog.open);
 assert.ok(!visit({now: start - 1}).dialog.open);
 assert.ok(!visit({now: end}).dialog.open);

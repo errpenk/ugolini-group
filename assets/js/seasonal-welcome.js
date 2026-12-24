@@ -27,7 +27,6 @@
 	const close = document.createElement('button');
 	close.type = 'button';
 	close.className = 'ug-welcome-close';
-	close.autofocus = true;
 	close.setAttribute('aria-label', 'Chiudi');
 	close.textContent = '×';
 	const social = document.querySelector('.ugolini-site-footer .ugolini-footer-social')?.cloneNode(true);
@@ -53,5 +52,7 @@
 		dialog.remove();
 	}, {once: true});
 	dialog.showModal();
+	// Start on the dialog so the close button only shows focus during keyboard navigation.
+	dialog.focus({preventScroll: true});
 	expire();
 })();

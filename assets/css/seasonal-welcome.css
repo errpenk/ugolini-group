@@ -21,6 +21,7 @@ dialog.ug-welcome {
 	color: var(--wp--preset--color--text);
 	box-shadow: 0 24px 80px #17171440;
 }
+dialog.ug-welcome:focus { outline: none; }
 .ug-welcome::backdrop { background: rgb(21 15 13 / 58%); backdrop-filter: blur(5px); }
 .ug-welcome-card {
 	display: grid;
