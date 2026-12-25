@@ -43,7 +43,28 @@ body .ugolini-announcement { background: var(--ugolini-tan) !important; }
 	.ugolini-header-actions { grid-column: 3; grid-row: 2; }
 }
 .ugolini-brand .wp-block-site-title { margin: 0; font-family: var(--wp--preset--font-family--display); font-size: 1.75rem; line-height: 1; }
-.ugolini-brand .wp-block-site-title a { width: clamp(160px, 15vw, 220px); height: 70px; display: block; overflow: hidden; background: url('../images/ugolini-wordmark.svg?v=6.66.86') center / 85% auto no-repeat; filter: brightness(0); font-size: 0; text-decoration: none; }
+.ugolini-brand .wp-block-site-title a { width: clamp(160px, 15vw, 220px); height: 70px; display: block; overflow: hidden; font-size: 0; text-decoration: none; }
+/* Paint the WordPress wordmark with the same color as the header controls. */
+.ugolini-brand .wp-block-site-title a::before {
+	--ugolini-wordmark: url('../images/ugolini-wordmark.svg?v=6.66.86') center / 85% auto no-repeat;
+	content: "";
+	display: block;
+	height: 100%;
+	background: var(--ugolini-wordmark);
+}
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+	.ugolini-brand .wp-block-site-title a::before {
+		background: currentColor;
+		-webkit-mask: var(--ugolini-wordmark);
+		mask: var(--ugolini-wordmark);
+	}
+	@media (forced-colors: active) {
+		.ugolini-brand .wp-block-site-title a::before { forced-color-adjust: none; background-color: LinkText; }
+	}
+}
+@supports not ((mask-image: none) or (-webkit-mask-image: none)) {
+	.has-overlay-header:not(.is-scrolled):not(.is-header-engaged):not(.ugolini-mobile-menu-open) .ugolini-brand .wp-block-site-title a::before { filter: brightness(0) invert(1); }
+}
 
 .ugolini-header-inner > .wp-block-shortcode { margin: 0; }
 .ugolini-shop-direct,
@@ -213,11 +234,8 @@ header.wp-block-template-part:has(.ugolini-site-header) { position: sticky; z-in
 .has-overlay-header:not(.is-scrolled) .ugolini-site-header { border-color: transparent; background: transparent; color: #fff; backdrop-filter: none; }
 .has-overlay-header.is-header-engaged:not(.is-scrolled) .ugolini-site-header { border-color: var(--wp--preset--color--border); background: var(--wp--preset--color--background); color: var(--wp--preset--color--text); }
 .ugolini-mobile-menu-open.has-overlay-header:not(.is-scrolled) .ugolini-site-header { border-color: var(--wp--preset--color--border); background: var(--wp--preset--color--background); color: var(--wp--preset--color--text); }
-.has-overlay-header:not(.is-scrolled) .ugolini-brand .wp-block-site-title a { filter: brightness(0) invert(1); }
 .has-overlay-header:not(.is-scrolled) .ugolini-site-header :where(a, button, summary) { color: #fff; }
-.has-overlay-header.is-header-engaged:not(.is-scrolled) .ugolini-brand .wp-block-site-title a { filter: brightness(0); }
 .has-overlay-header.is-header-engaged:not(.is-scrolled) .ugolini-site-header :where(a, button, summary) { color: var(--wp--preset--color--text); }
-.ugolini-mobile-menu-open.has-overlay-header:not(.is-scrolled) .ugolini-brand .wp-block-site-title a { filter: brightness(0); }
 .ugolini-mobile-menu-open.has-overlay-header:not(.is-scrolled) .ugolini-site-header :where(a, button, summary) { color: var(--wp--preset--color--text); }
 .has-overlay-header:not(.is-scrolled) .ugolini-mega-panel,
 .has-overlay-header:not(.is-scrolled) .ugolini-mega-panel ul a { color: var(--wp--preset--color--text) !important; }

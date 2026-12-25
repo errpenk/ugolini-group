@@ -3,7 +3,7 @@ Theme Name: Ugolini Group
 Theme URI: https://ugolinigroup.com/
 Author: Ugolini Group
 Description: A purpose-built block theme for the Ugolini Group SureCart store.
-Version: 6.67.20
+Version: 6.67.21
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: ugolini-group
@@ -106,7 +106,28 @@ body .ugolini-announcement { background: var(--ugolini-tan) !important; }
   .ugolini-header-actions { grid-area: 2 / 3; }
 }
 .ugolini-brand .wp-block-site-title { margin: 0px; font-family: var(--wp--preset--font-family--display); font-size: 1.75rem; line-height: 1; }
-.ugolini-brand .wp-block-site-title a { width: clamp(160px, 15vw, 220px); height: 70px; display: block; overflow: hidden; background: url("assets/images/ugolini-wordmark.svg?v=6.66.86") center center / 85% auto no-repeat; filter: brightness(0); font-size: 0px; text-decoration: none; }
+.ugolini-brand .wp-block-site-title a { width: clamp(160px, 15vw, 220px); height: 70px; display: block; overflow: hidden; font-size: 0px; text-decoration: none; }
+/* Paint the WordPress wordmark with the same color as the header controls. */
+.ugolini-brand .wp-block-site-title a::before {
+  --ugolini-wordmark: url("assets/images/ugolini-wordmark.svg?v=6.66.86") center / 85% auto no-repeat;
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--ugolini-wordmark);
+}
+@supports (mask-image: none) or (-webkit-mask-image: none) {
+  .ugolini-brand .wp-block-site-title a::before {
+    background: currentColor;
+    -webkit-mask: var(--ugolini-wordmark);
+    mask: var(--ugolini-wordmark);
+  }
+  @media (forced-colors: active) {
+    .ugolini-brand .wp-block-site-title a::before { forced-color-adjust: none; background-color: LinkText; }
+  }
+}
+@supports not ((mask-image: none) or (-webkit-mask-image: none)) {
+  .has-overlay-header:not(.is-scrolled):not(.is-header-engaged):not(.ugolini-mobile-menu-open) .ugolini-brand .wp-block-site-title a::before { filter: brightness(0) invert(1); }
+}
 .ugolini-header-inner > .wp-block-shortcode { margin: 0px; }
 .ugolini-shop-direct, .ugolini-mega-menu > summary, .ugolini-primary-navigation .wp-block-navigation-item__content { min-height: 44px; display: inline-flex; align-items: center; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.11em; text-decoration: none; text-transform: uppercase; }
 .ugolini-mega-menu { position: relative; }
@@ -190,11 +211,8 @@ body > header:has(.ugolini-site-header), header.wp-block-template-part:has(.ugol
 .has-overlay-header:not(.is-scrolled) .ugolini-site-header { border-color: transparent; background: transparent; color: rgb(255, 255, 255); backdrop-filter: none; }
 .has-overlay-header.is-header-engaged:not(.is-scrolled) .ugolini-site-header { border-color: var(--wp--preset--color--border); background: var(--wp--preset--color--background); color: var(--wp--preset--color--text); }
 .ugolini-mobile-menu-open.has-overlay-header:not(.is-scrolled) .ugolini-site-header { border-color: var(--wp--preset--color--border); background: var(--wp--preset--color--background); color: var(--wp--preset--color--text); }
-.has-overlay-header:not(.is-scrolled) .ugolini-brand .wp-block-site-title a { filter: brightness(0) invert(1); }
 .has-overlay-header:not(.is-scrolled) .ugolini-site-header :where(a, button, summary) { color: rgb(255, 255, 255); }
-.has-overlay-header.is-header-engaged:not(.is-scrolled) .ugolini-brand .wp-block-site-title a { filter: brightness(0); }
 .has-overlay-header.is-header-engaged:not(.is-scrolled) .ugolini-site-header :where(a, button, summary) { color: var(--wp--preset--color--text); }
-.ugolini-mobile-menu-open.has-overlay-header:not(.is-scrolled) .ugolini-brand .wp-block-site-title a { filter: brightness(0); }
 .ugolini-mobile-menu-open.has-overlay-header:not(.is-scrolled) .ugolini-site-header :where(a, button, summary) { color: var(--wp--preset--color--text); }
 .has-overlay-header:not(.is-scrolled) .ugolini-mega-panel, .has-overlay-header:not(.is-scrolled) .ugolini-mega-panel ul a { color: var(--wp--preset--color--text) !important; }
 body.admin-bar > header:has(.ugolini-site-header), body.admin-bar header.wp-block-template-part:has(.ugolini-site-header) { top: var(--wp-admin--admin-bar--height, 32px); }
