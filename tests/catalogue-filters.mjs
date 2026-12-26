@@ -28,14 +28,14 @@ context.search.value = 'caviale';
 assert(!context.matches(pesto, all), 'Search still combines with filters');
 
 context.cards = [pesto, other, request, card('sughi|truffleat', '4')];
-context.brandNames = new Map([['truffleat', 'First'], ['ugolini-gourmet', 'Second'], ['absent', 'Third']]);
+context.brandLabels = new Map(['truffleat', 'ugolini-gourmet', 'absent'].map(slug => [slug, { textContent: slug }]));
 const empty = { ...all, brands: ['absent'] };
-const suggestions = filters => Array.from(context.suggestedBrands(filters), ({ slug, name, total }) => [slug, name, total]);
+const suggestions = filters => Array.from(context.suggestedBrands(filters), ({ slug, total }) => [slug, total]);
 assert.deepEqual(suggestions(empty), [], 'No alternative matches the search');
 context.search.value = ' ROSSO ';
-assert.deepEqual(suggestions(empty), [['truffleat', 'First', 1], ['ugolini-gourmet', 'Second', 2]],
+assert.deepEqual(suggestions(empty), [['truffleat', 1], ['ugolini-gourmet', 2]],
 	'Count only products in the category, including enquiry products, in filter order');
-assert.deepEqual(suggestions({ ...empty, max: '5' }), [['ugolini-gourmet', 'Second', 1]], 'Keep price bounds on suggestions');
+assert.deepEqual(suggestions({ ...empty, max: '5' }), [['ugolini-gourmet', 1]], 'Keep price bounds on suggestions');
 assert.deepEqual(suggestions({ ...empty, min: '7' }), [], 'Omit brands that would still give zero results');
 assert.deepEqual(suggestions(all), [], 'No brand to replace');
 assert.deepEqual(empty.brands, ['absent'], 'Suggesting a brand leaves the selection unchanged');
@@ -52,7 +52,7 @@ for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/c
 		})),
 		brandInputs: [], syncHero(slug) { route.hero = slug; },
 		document: { querySelectorAll: () => [], querySelector: () => null },
-		brandNames: new Map(['caviareat', 'ugolini-gourmet', 'truffleat'].map(slug => [slug, slug])),
+		brandLabels: new Map(['caviareat', 'ugolini-gourmet', 'truffleat'].map(slug => [slug, { textContent: slug }])),
 		collection: '', applied: all, update() {}, history: { pushState(_, __, value) { route.written = value; } } };
 	vm.runInNewContext(`${routing}\nthis.readRoute = readRoute; this.writeRoute = writeRoute; this.update = syncSelection;`, route);
 	route.readRoute();

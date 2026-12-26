@@ -25,7 +25,7 @@ if (shop) {
 	prompt.textContent = 'Scegli un marchio disponibile in questa categoria';
 	reset.before(suggestions);
 	const brandInputs = [...shop.querySelectorAll('[data-filter-brand]')];
-	const brandNames = new Map(brandInputs.map(input => [input.value, input.nextElementSibling.textContent]));
+	const brandLabels = new Map(brandInputs.map(input => [input.value, input.nextElementSibling]));
 	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
 	let collection = '';
 	let applied = { brands: [], min: '', max: '' };
@@ -41,10 +41,10 @@ if (shop) {
 	const suggestedBrands = filters => {
 		const options = [];
 		if (!collection || !filters.brands.length) return options;
-		for (const [slug, name] of brandNames) {
+		for (const slug of brandLabels.keys()) {
 			const alternative = { ...filters, brands: [slug] };
 			const total = cards.filter(card => matches(card, alternative)).length;
-			if (total) options.push({ slug, name, total });
+			if (total) options.push({ slug, total });
 		}
 		return options;
 	};
@@ -52,12 +52,13 @@ if (shop) {
 		chips.replaceChildren();
 		const add = (label, remove) => {
 			const button = shop.querySelector('[data-filter-chip]').content.firstElementChild.cloneNode(true);
-			button.querySelector('span').textContent = label;
-			button.setAttribute('aria-label', `Rimuovi filtro: ${label}`);
+			const text = button.querySelector('span');
+			text.append(label);
+			button.setAttribute('aria-label', `Rimuovi filtro: ${text.textContent}`);
 			button.addEventListener('click', () => { remove(); writeRoute(); update(); open.focus(); });
 			chips.append(button);
 		};
-		for (const brand of applied.brands) add(brandNames.get(brand), () => { applied.brands = applied.brands.filter(value => value !== brand); });
+		for (const brand of applied.brands) add(brandLabels.get(brand).cloneNode(true), () => { applied.brands = applied.brands.filter(value => value !== brand); });
 		if (applied.min || applied.max) add(applied.min && applied.max ? `${money(applied.min)} – ${money(applied.max)}` : applied.min ? `Da ${money(applied.min)}` : `Fino a ${money(applied.max)}`, () => { applied.min = applied.max = ''; });
 		chips.hidden = !chips.childElementCount;
 		shop.querySelector('[data-filter-label]').textContent = chips.hidden ? 'Filtri' : `Filtri (${chips.childElementCount})`;
@@ -69,10 +70,10 @@ if (shop) {
 		suggestions.replaceChildren();
 		if (!options.length) return;
 		suggestions.append(prompt);
-		for (const { slug, name, total } of options) {
+		for (const { slug, total } of options) {
 			const button = document.createElement('button');
 			button.type = 'button';
-			button.textContent = `${name} · ${quantity(total)}`;
+			button.append(brandLabels.get(slug).cloneNode(true), ` · ${quantity(total)}`);
 			button.addEventListener('click', () => {
 				applied.brands = [slug];
 				writeRoute();
@@ -141,7 +142,7 @@ if (shop) {
 		if (panel && hero) {
 			const title = hero.querySelector('h1');
 			const description = hero.querySelector('.wp-block-term-description p, .ugolini-page-hero-content > p:not(.ugolini-eyebrow)');
-			if (title) title.textContent = brandNames.get(slug) || categories.find(link => link.dataset.shopCollection === slug)?.textContent.trim();
+			if (title) title.textContent = brandLabels.get(slug)?.textContent || categories.find(link => link.dataset.shopCollection === slug)?.textContent.trim();
 			if (description) description.textContent = panel.querySelector('.ugolini-collection-editorial__intro > p')?.textContent || '';
 		}
 	};
@@ -151,7 +152,7 @@ if (shop) {
 		const params = new URLSearchParams(location.search);
 		const price = key => { const value = params.get(key); return value?.trim() && Number.isFinite(Number(value)) && Number(value) >= 0 ? String(Number(value)) : ''; };
 		collection = categories.some(link => link.dataset.shopCollection === slug) ? slug : '';
-		applied = { brands: brandNames.has(slug) ? [slug] : [...new Set((params.get('brand') || '').split(',').filter(brand => brandNames.has(brand)))], min: price('min'), max: price('max') };
+		applied = { brands: brandLabels.has(slug) ? [slug] : [...new Set((params.get('brand') || '').split(',').filter(brand => brandLabels.has(brand)))], min: price('min'), max: price('max') };
 		if (applied.min && applied.max && Number(applied.min) > Number(applied.max)) applied.min = applied.max = '';
 		update();
 	};

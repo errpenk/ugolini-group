@@ -371,7 +371,7 @@ function ugolini_group_preview_shop() {
 	$categories = array();
 	foreach ( ugolini_group_get_collections() as $term ) {
 		$link = '<a class="' . ( $collection === $term->slug ? 'is-active' : '' ) . '" href="' . esc_url( get_term_link( $term ) ) . '" data-shop-collection="' . esc_attr( $term->slug ) . '" data-shop-label="' . esc_attr( strtolower( $term->name ) ) . '">' . esc_html( $term->name ) . '</a>';
-		if ( ugolini_is_brand_collection( $term ) ) $brands .= '<label><input type="checkbox" value="' . esc_attr( $term->slug ) . '" data-filter-brand data-shop-collection="' . esc_attr( $term->slug ) . '"><span>' . esc_html( $term->name ) . '</span></label>';
+		if ( ugolini_is_brand_collection( $term ) ) $brands .= '<label><input type="checkbox" value="' . esc_attr( $term->slug ) . '" data-filter-brand data-shop-collection="' . esc_attr( $term->slug ) . '"><span class="notranslate" translate="no">' . esc_html( $term->name ) . '</span></label>';
 		// Editors can see empty terms in WordPress, but the shop only lists published products.
 		elseif ( $term->count > 0 || ugolini_group_native_beluga_pages( $term->slug ) ) $categories[ $term->slug ] = $link;
 	}
