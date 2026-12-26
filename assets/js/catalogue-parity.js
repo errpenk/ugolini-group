@@ -22,11 +22,11 @@ if (shop) {
 	suggestions.setAttribute('aria-labelledby', 'ugolini-suggestions-title');
 	const prompt = document.createElement('p');
 	prompt.id = 'ugolini-suggestions-title';
-	prompt.textContent = 'Scegli un marchio disponibile in questa categoria';
 	reset.before(suggestions);
 	const brandInputs = [...shop.querySelectorAll('[data-filter-brand]')];
 	const brandLabels = new Map(brandInputs.map(input => [input.value, input.nextElementSibling]));
 	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
+	const categoryLinks = new Map(categories.map(link => [link.dataset.shopCollection, link]));
 	let collection = '';
 	let applied = { brands: [], min: '', max: '' };
 	const priceOf = card => card.dataset.price ? Number(card.dataset.price) : Infinity;
@@ -34,49 +34,57 @@ if (shop) {
 	const quantity = value => `${value} ${value === 1 ? 'prodotto' : 'prodotti'}`;
 	const matches = (card, filters, withPrice = true) => {
 		const terms = card.dataset.collections.split('|');
-		return card.dataset.name.includes(search.value.trim().toLowerCase()) && (!collection || terms.includes(collection)) &&
+		const category = filters.category ?? collection;
+		return card.dataset.name.includes(search.value.trim().toLowerCase()) && (!category || terms.includes(category)) &&
 			(!filters.brands.length || filters.brands.some(brand => terms.includes(brand))) &&
 			(!withPrice || !filters.min && !filters.max || Number.isFinite(priceOf(card)) && priceOf(card) >= (filters.min === '' ? 0 : Number(filters.min)) && priceOf(card) <= (filters.max === '' ? Infinity : Number(filters.max)));
 	};
-	const suggestedBrands = filters => {
+	const suggestedOptions = (filters, suggestCategories) => {
 		const options = [];
 		if (!collection || !filters.brands.length) return options;
-		for (const slug of brandLabels.keys()) {
-			const alternative = { ...filters, brands: [slug] };
+		const labels = suggestCategories ? categoryLinks : brandLabels;
+		for (const [slug, label] of labels) {
+			if (!slug) continue; // Exclude the all-products tab.
+			const alternative = suggestCategories ? { ...filters, category: slug } : { ...filters, brands: [slug] };
 			const total = cards.filter(card => matches(card, alternative)).length;
-			if (total) options.push({ slug, total });
+			if (total) options.push({ slug, label, total });
 		}
 		return options;
 	};
 	const renderChips = () => {
 		chips.replaceChildren();
-		const add = (label, remove) => {
+		const add = (label, remove, filter) => {
 			const button = shop.querySelector('[data-filter-chip]').content.firstElementChild.cloneNode(true);
 			const text = button.querySelector('span');
 			text.append(label);
 			button.setAttribute('aria-label', `Rimuovi filtro: ${text.textContent}`);
-			button.addEventListener('click', () => { remove(); writeRoute(); update(); open.focus(); });
+			button.addEventListener('click', () => { remove(); writeRoute(filter); update(); open.focus(); });
 			chips.append(button);
 		};
-		for (const brand of applied.brands) add(brandLabels.get(brand).cloneNode(true), () => { applied.brands = applied.brands.filter(value => value !== brand); });
+		for (const brand of applied.brands) add(brandLabels.get(brand).cloneNode(true), () => { applied.brands = applied.brands.filter(value => value !== brand); }, 'brand');
 		if (applied.min || applied.max) add(applied.min && applied.max ? `${money(applied.min)} – ${money(applied.max)}` : applied.min ? `Da ${money(applied.min)}` : `Fino a ${money(applied.max)}`, () => { applied.min = applied.max = ''; });
 		chips.hidden = !chips.childElementCount;
 		shop.querySelector('[data-filter-label]').textContent = chips.hidden ? 'Filtri' : `Filtri (${chips.childElementCount})`;
 	};
 	const renderEmpty = total => {
 		empty.hidden = total !== 0;
-		const options = total ? [] : suggestedBrands(applied);
+		const suggestCategories = history.state?.ugoliniLastFilter === 'brand';
+		const options = total ? [] : suggestedOptions(applied, suggestCategories);
 		suggestions.hidden = !options.length;
 		suggestions.replaceChildren();
 		if (!options.length) return;
+		prompt.textContent = suggestCategories
+			? (applied.brands.length === 1 ? 'Scegli una categoria per il marchio selezionato' : 'Scegli una categoria per i marchi selezionati')
+			: 'Scegli un marchio disponibile in questa categoria';
 		suggestions.append(prompt);
-		for (const { slug, total } of options) {
+		for (const { slug, label, total } of options) {
 			const button = document.createElement('button');
 			button.type = 'button';
-			button.append(brandLabels.get(slug).cloneNode(true), ` · ${quantity(total)}`);
+			button.append(suggestCategories ? label.textContent.trim() : label.cloneNode(true), ` · ${quantity(total)}`);
 			button.addEventListener('click', () => {
-				applied.brands = [slug];
-				writeRoute();
+				if (suggestCategories) collection = slug;
+				else applied.brands = [slug];
+				writeRoute(suggestCategories ? 'category' : 'brand');
 				update();
 				open.focus();
 			});
@@ -142,7 +150,7 @@ if (shop) {
 		if (panel && hero) {
 			const title = hero.querySelector('h1');
 			const description = hero.querySelector('.wp-block-term-description p, .ugolini-page-hero-content > p:not(.ugolini-eyebrow)');
-			if (title) title.textContent = brandLabels.get(slug)?.textContent || categories.find(link => link.dataset.shopCollection === slug)?.textContent.trim();
+			if (title) title.textContent = brandLabels.get(slug)?.textContent || categoryLinks.get(slug)?.textContent.trim();
 			if (description) description.textContent = panel.querySelector('.ugolini-collection-editorial__intro > p')?.textContent || '';
 		}
 	};
@@ -151,12 +159,13 @@ if (shop) {
 		const slug = routeCollection();
 		const params = new URLSearchParams(location.search);
 		const price = key => { const value = params.get(key); return value?.trim() && Number.isFinite(Number(value)) && Number(value) >= 0 ? String(Number(value)) : ''; };
-		collection = categories.some(link => link.dataset.shopCollection === slug) ? slug : '';
+		collection = categoryLinks.has(slug) ? slug : '';
 		applied = { brands: brandLabels.has(slug) ? [slug] : [...new Set((params.get('brand') || '').split(',').filter(brand => brandLabels.has(brand)))], min: price('min'), max: price('max') };
 		if (applied.min && applied.max && Number(applied.min) > Number(applied.max)) applied.min = applied.max = '';
 		update();
 	};
-	const writeRoute = () => {
+	// Both selection orders share a URL. Remember the last filter in each history entry.
+	const writeRoute = (lastFilter = history.state?.ugoliniLastFilter) => {
 		const url = new URL(location.href);
 		const slug = selectedSlug();
 		url.pathname = slug === 'ugolini-gourmet' ? '/ugolini-gourmet/' : slug ? `/collections/${encodeURIComponent(slug)}/` : '/products/';
@@ -164,7 +173,7 @@ if (shop) {
 		for (const [key, value] of Object.entries({ brand: collection || applied.brands.length > 1 ? applied.brands.join(',') : '', min: applied.min, max: applied.max })) {
 			if (value) url.searchParams.set(key, value); else url.searchParams.delete(key);
 		}
-		history.pushState(null, '', url.href);
+		history.pushState({ ugoliniLastFilter: lastFilter }, '', url.href);
 	};
 	const heroImages = {
 		'ugolini-gourmet': ['/wp-content/plugins/ugolini-homepage/assets/ugolini-gourmet.jpg', 'Pasta al sugo Ugolini Group'],
@@ -197,7 +206,7 @@ if (shop) {
 		if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
 		event.preventDefault();
 		collection = link.dataset.shopCollection;
-		writeRoute();
+		writeRoute('category');
 		update();
 	});
 	addEventListener('popstate', () => { if (dialog.open) dialog.close(); readRoute(); });
@@ -211,8 +220,10 @@ if (shop) {
 		event.preventDefault();
 		updateDraft();
 		if (!form.reportValidity()) return;
-		applied = draft();
-		writeRoute();
+		const next = draft();
+		const brandsChanged = next.brands.length !== applied.brands.length || next.brands.some(brand => !applied.brands.includes(brand));
+		applied = next;
+		writeRoute(brandsChanged ? 'brand' : undefined);
 		update();
 		dialog.close();
 	});

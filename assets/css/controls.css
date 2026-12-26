@@ -39,7 +39,7 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 .ugolini-filter-empty p { margin: 0 0 1.5rem; }
 .ugolini-filter-suggestions { justify-content: center; margin-bottom: 1.5rem; }
 .ugolini-filter-suggestions p { flex-basis: 100%; margin: 0; font-weight: 600; text-wrap: balance; }
-.ugolini-filter-suggestions button { background: var(--wp--preset--color--brand); border-color: var(--wp--preset--color--brand); color: var(--wp--preset--color--white); }
+.ugolini-filter-suggestions button { background: var(--wp--preset--color--brand); border-color: var(--wp--preset--color--brand); color: var(--wp--preset--color--white); text-wrap: balance; }
 .ugolini-filter-suggestions button:is(:hover, :focus-visible) { background: var(--wp--preset--color--brand-dark); border-color: var(--wp--preset--color--brand-dark); }
 .ugolini-filter-chips[hidden], .ugolini-filter-empty[hidden], .ugolini-filter-error[hidden] { display: none; }
 @media (max-width: 767px) {
