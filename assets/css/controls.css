@@ -31,6 +31,46 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 .ugolini-filter-error { margin: 0; color: var(--wp--preset--color--brand); font-size: .9rem; }
 .ugolini-filter-footer { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; padding: 1rem 1.5rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--wp--preset--color--border); background: var(--wp--preset--color--background); }
 .preview-filter-dialog .ugolini-filter-footer button { min-height: 50px; margin: 0; padding: .75rem; font-family: var(--wp--preset--font-family--interface); font-size: .9rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+/* Give the brand links their own space beside or above the catalogue. */
+.ugolini-brand-panel { margin: 0 0 1.5rem; }
+.ugolini-brand-panel > span { display: block; margin-bottom: .55rem; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.ugolini-brand-panel > div {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	padding: 4px;
+	border: 1px solid var(--wp--preset--color--border);
+	border-radius: 16px;
+	background: #fff;
+	box-shadow: 0 4px 18px rgb(23 23 20 / 5%);
+}
+.ugolini-brand-panel a {
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	padding: 6px clamp(4px, 1vw, 10px);
+	border-radius: 12px;
+	scroll-margin-top: calc(var(--ugolini-header-bottom, 10rem) + 1rem);
+}
+.ugolini-brand-panel img { display: block; width: 100%; height: clamp(36px, 9vw, 56px); object-fit: contain; }
+.ugolini-brand-panel a:is(:hover, :focus-visible) { background: var(--wp--preset--color--background); }
+.ugolini-brand-panel a:is(.is-active, [aria-current]) { background: var(--wp--preset--color--background); box-shadow: inset 0 0 0 1px var(--wp--preset--color--brand); }
+@media (min-width: 960px) {
+	.preview-shop:has(> .ugolini-brand-panel) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) clamp(108px, 8.5vw, 124px);
+		column-gap: clamp(24px, 2.2vw, 36px);
+		align-items: start;
+	}
+	.ugolini-brand-panel { grid-area: 1 / 2; margin: 0; text-align: center; }
+	.ugolini-brand-panel > div { grid-auto-flow: row; row-gap: 4px; padding: 6px; }
+	.ugolini-brand-panel a { padding: 9px 7px; }
+	.ugolini-brand-panel img { height: clamp(42px, 6.5vh, 58px); }
+}
+@media (min-width: 960px) and (min-height: 660px) {
+	.ugolini-brand-panel { position: sticky; top: max(calc(var(--ugolini-header-bottom, 11rem) + 1rem), calc(50dvh - 9rem)); }
+}
+.ugolini-shop-main { min-width: 0; }
 .ugolini-filter-chips { display: flex; flex-wrap: wrap; gap: .65rem; }
 .ugolini-filter-chips button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--wp--preset--color--border); background: transparent; color: inherit; font: 600 .9rem/1.2 var(--wp--preset--font-family--interface); cursor: pointer; }
 .ugolini-filter-chips .lucide { width: 16px; height: 16px; }

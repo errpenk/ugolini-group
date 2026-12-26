@@ -72,7 +72,7 @@ for (const link of document.querySelectorAll('a[href]')) {
 	if (!products) return;
 	products.id = 'ugolini-products';
 	const align = () => {
-		const target = products.querySelector('.preview-shop-tabs') || products.querySelector('.ugolini-shop-tabs') || products.querySelector('.ugolini-section-heading') || products;
+		const target = products.querySelector('[data-preview-shop], .preview-shop-tabs') || products.querySelector('.ugolini-shop-tabs') || products.querySelector('.ugolini-section-heading') || products;
 		const offset = Math.max(92, (document.querySelector('.ugolini-site-header')?.getBoundingClientRect().bottom || 0) + 16);
 		const previous = document.documentElement.style.scrollBehavior;
 		document.documentElement.style.scrollBehavior = 'auto';

@@ -49,6 +49,15 @@ const members = (cards, slug) => new Set([...cards.keys()].filter(url => !slug |
 function catalogue(html, path) {
 	assert.ok(html.includes('data-catalogue-complete'), `${path}: incomplete catalogue`);
 	assert.ok(html.includes('catalogue-parity.js'), `${path}: missing filter script`);
+	const brands = [...html.matchAll(/<input\b[^>]*data-filter-brand[^>]*data-shop-collection="([^"]+)"/g)].map(match => match[1]);
+	const panel = html.match(/<nav class="ugolini-brand-panel"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+	assert.ok(panel && brands.length, `${path}: missing brand navigation`);
+	const links = [...panel.matchAll(/<a\b[^>]*data-catalogue-brand="([^"]+)"[^>]*href="([^"]+)"[^>]*>\s*<img src="([^"]+)" alt="[^"]+"/g)];
+	assert.deepEqual(links.map(match => match[1]), brands, `${path}: logo links differ from filter brands`);
+	for (const [, brand, href, image] of links) {
+		assert.ok(new URL(href, origin).pathname.endsWith(`/${brand}/`), `${path}: wrong link for ${brand}`);
+		assert.match(image, /\/wp-content\/uploads\//, `${path}: expected a Media Library logo for ${brand}`);
+	}
 	const cards = new Map();
 	for (const [, attrs, link] of html.matchAll(/<article\b([^>]*\bdata-product-card\b[^>]*)>\s*<a\b[^>]*\bhref="([^"]+)"/g)) {
 		const url = new URL(link, origin);
@@ -87,6 +96,7 @@ for (const [slug, html] of [['caviareat', caviar], ['sughi', sughi]]) {
 
 // Match each live SureCart variant by ID, independent of JSON field order or price changes.
 function checkVariants(html, path) {
+	assert.ok(!html.includes('data-catalogue-brand='), `${path}: brand panel on a product detail page`);
 	const raw = html.match(/<form\b[^>]*data-sc-block-id="product-page"[^>]*data-wp-context='([^']+)'/);
 	assert.ok(raw, `${path}: missing SureCart product context`);
 	const { variants, selectedPrice } = JSON.parse(raw[1].replaceAll('&#039;', "'").replaceAll('&amp;', '&'));

@@ -66,8 +66,15 @@ for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/c
 		brandLabels: new Map(['caviareat', 'ugolini-gourmet', 'truffleat'].map(slug => [slug, { textContent: slug }])),
 		collection: '', applied: all, update() {}, history: { pushState(state, _, value) { this.state = state; route.written = value; } } };
 	route.categoryLinks = new Map(route.categories.map(link => [link.dataset.shopCollection, link]));
+	route.brandLinks = Array.from(route.brandLabels.keys(), catalogueBrand => ({
+		...route.categories[0], dataset: { catalogueBrand }, classList: { ...route.categories[0].classList }
+	}));
 	vm.runInNewContext(`${routing}\nthis.readRoute = readRoute; this.writeRoute = writeRoute; this.update = syncSelection;`, route);
 	route.readRoute();
+	const highlighted = () => route.brandLinks.filter(link => link.classList.active).map(link => link.dataset.catalogueBrand);
+	assert.deepEqual(highlighted(), Array.from(route.applied.brands), 'Panel highlights all selected brands');
+	const current = route.brandLinks.filter(link => link['aria-current'] === 'page');
+	assert.equal(current.length, !route.collection && route.applied.brands.length === 1 ? 1 : 0, 'Only the current brand archive is marked as a page');
 	const selected = () => route.categories.filter(link => link.classList.active && link['aria-current'] === 'page').map(link => link.dataset.shopCollection);
 	assert.deepEqual(selected(), [route.collection], `One active category, including all products: ${path}`);
 	const before = JSON.stringify({ category: route.collection, applied: route.applied });
@@ -86,6 +93,7 @@ for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/c
 	if (route.applied.brands.length === 1) assert.equal(route.hero, route.applied.brands[0]);
 	route.location = new URL('/collections/pesto/?brand=unknown&min=NaN&max=-1', 'https://example.test');
 	route.readRoute();
+	assert.deepEqual(highlighted(), [], 'Panel clears stale selections on history navigation');
 	assert.equal(JSON.stringify(route.applied), JSON.stringify(all), 'Invalid query parameters are ignored');
 }
 console.log('Passed: brand/category/price/search combinations, alternative brands and categories, enquiry prices, range hints and route round trips.');

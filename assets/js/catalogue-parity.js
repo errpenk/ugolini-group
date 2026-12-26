@@ -25,6 +25,7 @@ if (shop) {
 	reset.before(suggestions);
 	const brandInputs = [...shop.querySelectorAll('[data-filter-brand]')];
 	const brandLabels = new Map(brandInputs.map(input => [input.value, input.nextElementSibling]));
+	const brandLinks = shop.querySelectorAll('[data-catalogue-brand]');
 	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
 	const categoryLinks = new Map(categories.map(link => [link.dataset.shopCollection, link]));
 	let collection = '';
@@ -135,6 +136,11 @@ if (shop) {
 	const selectedSlug = () => collection || (applied.brands.length === 1 ? applied.brands[0] : '');
 	const syncSelection = () => {
 		const slug = selectedSlug();
+		for (const link of brandLinks) {
+			const brand = link.dataset.catalogueBrand;
+			link.classList.toggle('is-active', applied.brands.includes(brand));
+			if (slug === brand) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+		}
 		for (const link of categories) {
 			const active = link.dataset.shopCollection === collection;
 			link.classList.toggle('is-active', active);
