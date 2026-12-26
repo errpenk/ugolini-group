@@ -37,6 +37,10 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 .ugolini-filter-chips button:is(:hover, :focus-visible) { border-color: var(--wp--preset--color--text); }
 .ugolini-filter-empty { padding: 3rem 1rem; text-align: center; }
 .ugolini-filter-empty p { margin: 0 0 1.5rem; }
+.ugolini-filter-suggestions { justify-content: center; margin-bottom: 1.5rem; }
+.ugolini-filter-suggestions p { flex-basis: 100%; margin: 0; font-weight: 600; text-wrap: balance; }
+.ugolini-filter-suggestions button { background: var(--wp--preset--color--brand); border-color: var(--wp--preset--color--brand); color: var(--wp--preset--color--white); }
+.ugolini-filter-suggestions button:is(:hover, :focus-visible) { background: var(--wp--preset--color--brand-dark); border-color: var(--wp--preset--color--brand-dark); }
 .ugolini-filter-chips[hidden], .ugolini-filter-empty[hidden], .ugolini-filter-error[hidden] { display: none; }
 @media (max-width: 767px) {
 	.ugolini-primary-navigation .is-menu-open .ugolini-page-submenu li.ugolini-menu-group-label { margin-top: 1.25rem; padding-block: .65rem; border-bottom: 1px solid var(--wp--preset--color--border); color: var(--wp--preset--color--brand); font-family: var(--wp--preset--font-family--interface); font-size: .9rem; font-weight: 700; }

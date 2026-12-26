@@ -14,6 +14,16 @@ if (shop) {
 	const apply = shop.querySelector('[data-filter-apply]');
 	const error = shop.querySelector('[data-filter-error]');
 	const chips = shop.querySelector('[data-filter-chips]');
+	const empty = shop.querySelector('[data-filter-empty]');
+	const reset = empty.querySelector('[data-results-reset]');
+	const suggestions = document.createElement('div');
+	suggestions.className = 'ugolini-filter-chips ugolini-filter-suggestions';
+	suggestions.setAttribute('role', 'group');
+	suggestions.setAttribute('aria-labelledby', 'ugolini-suggestions-title');
+	const prompt = document.createElement('p');
+	prompt.id = 'ugolini-suggestions-title';
+	prompt.textContent = 'Scegli un marchio disponibile in questa categoria';
+	reset.before(suggestions);
 	const brandInputs = [...shop.querySelectorAll('[data-filter-brand]')];
 	const brandNames = new Map(brandInputs.map(input => [input.value, input.nextElementSibling.textContent]));
 	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
@@ -27,6 +37,16 @@ if (shop) {
 		return card.dataset.name.includes(search.value.trim().toLowerCase()) && (!collection || terms.includes(collection)) &&
 			(!filters.brands.length || filters.brands.some(brand => terms.includes(brand))) &&
 			(!withPrice || !filters.min && !filters.max || Number.isFinite(priceOf(card)) && priceOf(card) >= (filters.min === '' ? 0 : Number(filters.min)) && priceOf(card) <= (filters.max === '' ? Infinity : Number(filters.max)));
+	};
+	const suggestedBrands = filters => {
+		const options = [];
+		if (!collection || !filters.brands.length) return options;
+		for (const [slug, name] of brandNames) {
+			const alternative = { ...filters, brands: [slug] };
+			const total = cards.filter(card => matches(card, alternative)).length;
+			if (total) options.push({ slug, name, total });
+		}
+		return options;
 	};
 	const renderChips = () => {
 		chips.replaceChildren();
@@ -42,6 +62,26 @@ if (shop) {
 		chips.hidden = !chips.childElementCount;
 		shop.querySelector('[data-filter-label]').textContent = chips.hidden ? 'Filtri' : `Filtri (${chips.childElementCount})`;
 	};
+	const renderEmpty = total => {
+		empty.hidden = total !== 0;
+		const options = total ? [] : suggestedBrands(applied);
+		suggestions.hidden = !options.length;
+		suggestions.replaceChildren();
+		if (!options.length) return;
+		suggestions.append(prompt);
+		for (const { slug, name, total } of options) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = `${name} · ${quantity(total)}`;
+			button.addEventListener('click', () => {
+				applied.brands = [slug];
+				writeRoute();
+				update();
+				open.focus();
+			});
+			suggestions.append(button);
+		}
+	};
 	const update = () => {
 		let total = 0;
 		for (const card of cards) {
@@ -51,7 +91,7 @@ if (shop) {
 			if (visible) total++;
 		}
 		count.textContent = quantity(total);
-		shop.querySelector('[data-filter-empty]').hidden = total !== 0;
+		renderEmpty(total);
 		const direction = sort.value;
 		grid.append(...[...cards].sort((a, b) => direction === 'az' ? a.dataset.name.localeCompare(b.dataset.name, 'it') : direction === 'za' ? b.dataset.name.localeCompare(a.dataset.name, 'it') : direction === 'low' || direction === 'high' ? (!Number.isFinite(priceOf(a)) ? !Number.isFinite(priceOf(b)) ? 0 : 1 : !Number.isFinite(priceOf(b)) ? -1 : direction === 'low' ? priceOf(a) - priceOf(b) : priceOf(b) - priceOf(a)) : cards.indexOf(a) - cards.indexOf(b)));
 		renderChips();
@@ -180,7 +220,7 @@ if (shop) {
 		minimum.value = maximum.value = '';
 		updateDraft();
 	});
-	shop.querySelector('[data-results-reset]').addEventListener('click', () => {
+	reset.addEventListener('click', () => {
 		search.value = '';
 		applied = { brands: [], min: '', max: '' };
 		writeRoute();

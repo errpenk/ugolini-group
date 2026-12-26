@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../assets/js/catalogue-parity.js', import.meta.url), 'utf8');
 const matching = source.slice(source.indexOf('\tconst priceOf ='), source.indexOf('\tconst renderChips ='));
 const context = { search: { value: '' }, collection: 'pesto' };
-vm.runInNewContext(`${matching}\nthis.matches = matches;`, context);
+vm.runInNewContext(`${matching}\nthis.matches = matches; this.suggestedBrands = suggestedBrands;`, context);
 const card = (terms, price) => ({ dataset: { name: 'pesto rosso', collections: terms, price } });
 const pesto = card('pesto|ugolini-gourmet', '4.95');
 const other = card('pesto|truffleat', '6');
@@ -26,6 +26,21 @@ context.search.value = '  ROSSO ';
 assert(context.matches(pesto, filtered));
 context.search.value = 'caviale';
 assert(!context.matches(pesto, all), 'Search still combines with filters');
+
+context.cards = [pesto, other, request, card('sughi|truffleat', '4')];
+context.brandNames = new Map([['truffleat', 'First'], ['ugolini-gourmet', 'Second'], ['absent', 'Third']]);
+const empty = { ...all, brands: ['absent'] };
+const suggestions = filters => Array.from(context.suggestedBrands(filters), ({ slug, name, total }) => [slug, name, total]);
+assert.deepEqual(suggestions(empty), [], 'No alternative matches the search');
+context.search.value = ' ROSSO ';
+assert.deepEqual(suggestions(empty), [['truffleat', 'First', 1], ['ugolini-gourmet', 'Second', 2]],
+	'Count only products in the category, including enquiry products, in filter order');
+assert.deepEqual(suggestions({ ...empty, max: '5' }), [['ugolini-gourmet', 'Second', 1]], 'Keep price bounds on suggestions');
+assert.deepEqual(suggestions({ ...empty, min: '7' }), [], 'Omit brands that would still give zero results');
+assert.deepEqual(suggestions(all), [], 'No brand to replace');
+assert.deepEqual(empty.brands, ['absent'], 'Suggesting a brand leaves the selection unchanged');
+context.collection = '';
+assert.deepEqual(suggestions(empty), [], 'Only suggest brands for a selected category');
 
 const routing = source.slice(source.indexOf('\tconst selectedSlug ='), source.indexOf('\tconst heroImages ='));
 for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/collections/caviareat/?min=80', '/ugolini-gourmet/', '/products/?brand=caviareat,truffleat', '/products/#pesto']) {
@@ -56,4 +71,4 @@ for (const path of ['/collections/pesto/?brand=ugolini-gourmet&min=4&max=5', '/c
 	route.readRoute();
 	assert.equal(JSON.stringify(route.applied), JSON.stringify(all), 'Invalid query parameters are ignored');
 }
-console.log('Passed: brand/category/price/search combinations, enquiry prices, range hints and route round trips.');
+console.log('Passed: brand/category/price/search combinations, alternative brands, enquiry prices, range hints and route round trips.');
