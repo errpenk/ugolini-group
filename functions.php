@@ -1485,6 +1485,10 @@ add_action( 'wp_enqueue_scripts', function () {
 		'wp-hooks',
 		"wp.hooks.addFilter('surecart_stripe_payment_element_payment_method_order', 'ugolini-group/payment-method-order', function () { return ['card', 'satispay', 'revolut_pay', 'alipay']; });"
 	);
+	if ( is_page() && ( get_queried_object_id() === (int) get_option( 'surecart_checkout_page_id' ) || has_block( 'surecart/checkout-form' ) ) ) {
+		require_once __DIR__ . '/inc/checkout-payment.php';
+		ugolini_group_checkout_payment_display();
+	}
 } );
 
 /** Use the current theme scripts, including when an older plugin supplies a catalogue URL. */
