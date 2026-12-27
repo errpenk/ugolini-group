@@ -2,23 +2,28 @@
 // customer details and discounts stay on the normal SureCart form above it.
 let current;
 
-function mountWallets(elements, container, form) {
+function mountWallets(elements, container, form, orderSubmit) {
 	const wallet = elements.create('expressCheckout', {
 		buttonHeight: 48,
+		buttonType: { applePay: 'buy', googlePay: 'buy' },
+		layout: { maxColumns: 1, overflow: 'never' },
 		paymentMethods: {
-			googlePay: 'always', applePay: 'auto',
+			googlePay: 'always', applePay: 'always',
 			// Keep the other methods in the existing Payment Element list.
 			amazonPay: 'never', klarna: 'never', paypal: 'never', link: 'never',
 		},
 	});
 	const host = document.createElement('div');
-	host.style.cssText = 'height:0;overflow:hidden';
-	container.before(host);
-	const state = { elements, host, wallet };
+	host.style.cssText = 'height:0;overflow:hidden;margin:0';
+	// Keep the purchase button and its secure notice together. SureCart may
+	// replace their contents when the shipping choice or order total changes.
+	orderSubmit.after(host);
+	const state = { elements, host, wallet, orderSubmit, container };
 	let pendingQuote;
 	const available = () => {
-		const button = form.querySelector('sc-order-submit sc-button');
+		const button = orderSubmit.querySelector('sc-button');
 		return current === state && host.isConnected && host.getClientRects().length > 0 &&
+			container.getClientRects().length > 0 &&
 			button?.submit && !button.hidden && !button.disabled && !button.loading && !button.busy;
 	};
 	const dispose = () => {
@@ -30,7 +35,7 @@ function mountWallets(elements, container, form) {
 	state.dispose = dispose;
 	wallet.on('ready', ({ availablePaymentMethods }) => {
 		if (!availablePaymentMethods?.googlePay && !availablePaymentMethods?.applePay) return dispose();
-		host.style.cssText = 'margin-bottom:16px';
+		host.style.cssText = 'width:100%;margin-top:16px';
 	});
 	wallet.on('loaderror', dispose);
 	wallet.on('cancel', () => { pendingQuote = undefined; });
@@ -68,12 +73,14 @@ function mountWallets(elements, container, form) {
 export function syncWallets(elements, config, checkoutId) {
 	const container = document.querySelector('sc-checkout sc-stripe-payment-element .sc-payment-element-container');
 	const form = container?.closest('sc-form');
-	if (!checkoutId || !form?.validate || !form.submit || !elements?.getElement('payment') ||
+	const orderSubmit = form?.querySelector('sc-order-submit');
+	if (!checkoutId || !orderSubmit || !form.validate || !form.submit || !elements?.getElement('payment') ||
 		config.mode !== 'payment' || !(config.amount > 0)) {
 		current?.dispose();
 		return;
 	}
-	if (current && (current.elements !== elements || !current.host.isConnected)) current.dispose();
-	if (!current) mountWallets(elements, container, form);
+	if (current && (current.elements !== elements || current.container !== container ||
+		current.orderSubmit !== orderSubmit || !current.host.isConnected)) current.dispose();
+	if (!current) mountWallets(elements, container, form, orderSubmit);
 	if (current) current.quote = JSON.stringify([checkoutId, config.currency, config.amount]);
 }
