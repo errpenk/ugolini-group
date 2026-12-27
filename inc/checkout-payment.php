@@ -31,4 +31,34 @@ customElements.whenDefined('sc-stripe-payment-element').then(async () => {
 }).catch(() => console.warn('Ugolini: using the default SureCart payment layout.'));
 JS
 	);
+	ugolini_group_checkout_express( $match[1] );
+}
+
+/**
+ * Resolve the processor store imported by SureCart's own Payment Element.
+ * Never create a second Stripe client or infer the account, amount or currency.
+ */
+function ugolini_group_checkout_express( $bundle ) {
+	$source = SURECART_DIST_DIR . '/components/surecart/' . $bundle . '.entry.js';
+	if ( ! is_readable( $source ) ) return;
+	$js = file_get_contents( $source );
+	if ( ! preg_match( '/\b(\w+)\.instances\.stripeElements=\1\.instances\.stripe\.elements\(/', $js, $state ) ) return;
+	if ( ! preg_match( '/import\{s as ' . $state[1] . ',g as \w+\}from"\.\/(p-[a-z0-9]+\.js)"/', $js, $store ) ) return;
+
+	$processors = wp_json_encode( plugins_url( 'dist/components/surecart/' . $store[1], SURECART_PLUGIN_FILE ) );
+	$script     = 'assets/js/checkout-express.js';
+	$wallets    = wp_json_encode( add_query_arg( 'ver', filemtime( get_theme_file_path( $script ) ), get_theme_file_uri( $script ) ) );
+	wp_add_inline_script( 'wp-hooks', <<<JS
+(() => {
+	let modules;
+	wp.hooks.addFilter('surecart_stripe_payment_element_elements_config', 'ugolini-group/express', (config, checkout) => {
+		// The filter runs just before SureCart creates or updates its Elements group.
+		modules ??= Promise.all([import($processors), import($wallets)]);
+		modules.then(([store, ui]) => ui.syncWallets(store.s?.instances?.stripeElements, config, checkout?.id))
+			.catch(() => console.warn('Ugolini: express checkout unavailable, keeping standard checkout.'));
+		return config;
+	}, 100);
+})();
+JS
+	);
 }
