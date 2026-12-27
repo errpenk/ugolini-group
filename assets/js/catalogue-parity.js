@@ -87,30 +87,25 @@ if (shop) {
 		const closePanel = () => {
 			if (!isOpen()) return;
 			toggle.setAttribute('aria-expanded', 'false');
-			panel.style.removeProperty('top');
-			panel.classList.remove('is-horizontal');
+			panel.classList.remove('over-copy');
 		};
 		toggle.addEventListener('click', event => {
 			toggle.setAttribute('aria-expanded', 'true');
-			// Use a free band above or below the copy when opening over a photo.
-			if (matchMedia('(max-height: 550px)').matches) panel.classList.add('is-horizontal');
+			// Only frost the open strip where text runs behind the transparent logos.
 			const box = panel.getBoundingClientRect();
-			const header = document.querySelector('.ugolini-site-header')?.getBoundingClientRect().bottom || 0;
+			const overlaps = rect => rect.top < box.bottom && rect.bottom > box.top && rect.right > box.left && rect.left < box.right;
+			const range = document.createRange();
 			for (const section of visible) {
-				const bounds = section.getBoundingClientRect();
-				if (bounds.top >= box.bottom || bounds.bottom <= box.top) continue;
-				const content = section.querySelectorAll('.ugolini-page-hero-content, .ugolini-collection-editorial__title, .ugolini-collection-editorial__intro');
-				const rects = [...content].map(node => node.getBoundingClientRect());
-				if (!rects.some(rect => rect.right > box.left && rect.bottom > box.top && rect.top < box.bottom)) continue;
-				const top = Math.min(...rects.map(rect => rect.top));
-				const bottom = Math.max(...rects.map(rect => rect.bottom));
-				if (bottom + box.height + 8 > Math.min(innerHeight, bounds.bottom)) panel.classList.add('is-horizontal');
-				const height = panel.offsetHeight;
-				const above = top - height - 6;
-				const below = bottom + 6;
-				const y = above >= header && (above >= bounds.top || below + height > bounds.bottom) ? above : below;
-				panel.style.top = Math.min(innerHeight - height, y) + height / 2 + 'px';
-				break;
+				if (!overlaps(section.getBoundingClientRect())) continue;
+				const text = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+				while (text.nextNode()) {
+					if (!text.currentNode.textContent.trim()) continue;
+					range.selectNodeContents(text.currentNode);
+					if ([...range.getClientRects()].some(overlaps)) {
+						panel.classList.add('over-copy');
+						break;
+					}
+				}
 			}
 			if (!event.detail) brandLinks[0]?.focus({ preventScroll: true });
 		});
