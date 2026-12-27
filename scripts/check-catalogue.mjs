@@ -52,6 +52,8 @@ function catalogue(html, path) {
 	const brands = [...html.matchAll(/<input\b[^>]*data-filter-brand[^>]*data-shop-collection="([^"]+)"/g)].map(match => match[1]);
 	const panel = html.match(/<nav class="ugolini-brand-panel"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
 	assert.ok(panel && brands.length, `${path}: missing brand navigation`);
+	assert.match(panel, /<button\b[^>]*aria-expanded="false"[^>]*aria-controls="ugolini-brand-links"/, `${path}: missing collapsed mobile toggle`);
+	assert.match(panel, /<div id="ugolini-brand-links">/, `${path}: missing mobile toggle target`);
 	const links = [...panel.matchAll(/<a\b[^>]*data-catalogue-brand="([^"]+)"[^>]*href="([^"]+)"[^>]*>\s*<img\b[^>]*\bsrc="([^"]+)"[^>]*\balt="[^"]+"/g)];
 	assert.deepEqual(links.map(match => match[1]), brands, `${path}: logo links differ from filter brands`);
 	for (const [, brand, href, image] of links) {

@@ -26,6 +26,28 @@ if (shop) {
 	const brandInputs = [...shop.querySelectorAll('[data-filter-brand]')];
 	const brandLabels = new Map(brandInputs.map(input => [input.value, input.nextElementSibling]));
 	const brandLinks = shop.querySelectorAll('[data-catalogue-brand]');
+	const toggle = shop.querySelector('.ugolini-brand-panel > button');
+	if (toggle) {
+		const panel = toggle.parentElement;
+		const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+		const closePanel = () => {
+			if (isOpen()) toggle.setAttribute('aria-expanded', 'false');
+		};
+		toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!isOpen())));
+		panel.addEventListener('keydown', event => {
+			if (event.key === 'Escape' && isOpen()) {
+				closePanel();
+				toggle.focus();
+			}
+		});
+		const closeOutside = event => {
+			if (!panel.contains(event.target)) closePanel();
+		};
+		document.addEventListener('pointerdown', closeOutside);
+		document.addEventListener('focusin', closeOutside);
+		window.addEventListener('scroll', closePanel, { passive: true });
+		window.addEventListener('pagehide', closePanel);
+	}
 	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
 	const categoryLinks = new Map(categories.map(link => [link.dataset.shopCollection, link]));
 	let collection = '';

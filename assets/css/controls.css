@@ -31,46 +31,70 @@ body:has(.preview-filter-dialog[open]) :is(.ugolini-chat, #gt_float_wrapper, #mi
 .ugolini-filter-error { margin: 0; color: var(--wp--preset--color--brand); font-size: .9rem; }
 .ugolini-filter-footer { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; padding: 1rem 1.5rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--wp--preset--color--border); background: var(--wp--preset--color--background); }
 .preview-filter-dialog .ugolini-filter-footer button { min-height: 50px; margin: 0; padding: .75rem; font-family: var(--wp--preset--font-family--interface); font-size: .9rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
-/* Give the brand links their own space beside or above the catalogue. */
-.ugolini-brand-panel { margin: 0 0 1.5rem; }
-.ugolini-brand-panel > span { display: block; margin-bottom: .55rem; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+/* Keep the brand strip outside the catalogue layout. */
+.ugolini-brand-panel {
+	position: fixed;
+	z-index: 80;
+	top: max(50%, calc(var(--ugolini-header-bottom, 0px) + 118px));
+	right: 0;
+	transform: translateY(-50%);
+	display: flex;
+	align-items: center;
+	margin: 0;
+}
+.ugolini-mobile-menu-open .ugolini-brand-panel,
+.ugolini-brand-panel > button { display: none; }
 .ugolini-brand-panel > div {
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
-	padding: 4px;
-	border: 1px solid var(--wp--preset--color--border);
-	border-radius: 16px;
-	background: #fff;
-	box-shadow: 0 4px 18px rgb(23 23 20 / 5%);
+	width: clamp(var(--ugolini-gutter), (100vw - var(--ugolini-container)) / 2, 44px);
+	padding-block: 4px;
+	background: #f7f4ed;
+	box-shadow: 0 2px 10px #0002, inset 0 0 0 1px #8e6a1428;
+}
+@media (min-width: 901px) and (min-height: 551px) {
+	.ugolini-brand-panel:is(:hover, :focus-within) > div { min-width: 44px; }
 }
 .ugolini-brand-panel a {
+	position: relative;
 	display: grid;
 	place-items: center;
-	min-width: 0;
-	padding: 6px clamp(4px, 1vw, 10px);
-	border-radius: 12px;
-	scroll-margin-top: calc(var(--ugolini-header-bottom, 10rem) + 1rem);
+	min-height: 44px;
 }
-.ugolini-brand-panel img { display: block; width: 100%; height: clamp(36px, 9vw, 56px); object-fit: contain; }
-.ugolini-brand-panel a:is(:hover, :focus-visible) { background: var(--wp--preset--color--background); }
-.ugolini-brand-panel a:is(.is-active, [aria-current]) { background: var(--wp--preset--color--background); box-shadow: inset 0 0 0 1px var(--wp--preset--color--brand); }
-@media (min-width: 960px) {
-	.preview-shop:has(> .ugolini-brand-panel) {
+.ugolini-brand-panel a + a::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	width: 48%;
+	height: 1px;
+	background: #c9b894;
+}
+.ugolini-brand-panel img { display: block; width: min(90%, 34px); height: auto; max-height: 36px; object-fit: contain; }
+.ugolini-brand-panel a:is(:hover, :focus-visible) { background: #fff; }
+.ugolini-brand-panel a:is(.is-active, [aria-current]) { box-shadow: inset -2px 0 var(--wp--preset--color--brand); }
+@media (max-width: 900px), (max-width: 1279px) and (any-pointer: coarse), (max-height: 550px) {
+	.ugolini-brand-panel { top: max(55%, calc(var(--ugolini-header-bottom, 0px) + 118px)); }
+	.ugolini-brand-panel > button {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) clamp(108px, 8.5vw, 124px);
-		column-gap: clamp(24px, 2.2vw, 36px);
-		align-items: start;
+		place-items: center;
+		width: 12px;
+		height: 68px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px 0 0 6px;
+		background: #f7f4ed;
+		box-shadow: inset 0 0 0 1px #8e6a1459;
+		cursor: pointer;
 	}
-	.ugolini-brand-panel { grid-area: 1 / 2; margin: 0; text-align: center; }
-	.ugolini-brand-panel > div { grid-auto-flow: row; row-gap: 4px; padding: 6px; }
-	.ugolini-brand-panel a { padding: 9px 7px; }
-	.ugolini-brand-panel img { height: clamp(42px, 6.5vh, 58px); }
+	.ugolini-brand-panel > button::before { content: ""; width: 2px; height: 26px; border-radius: 1px; background: #a58950; }
+	.ugolini-brand-panel > button[aria-expanded="false"] + div { display: none; }
+	.ugolini-brand-panel > div { width: 56px; max-height: 70dvh; overflow-y: auto; overscroll-behavior: contain; }
 }
-@media (min-width: 960px) and (min-height: 660px) {
-	.ugolini-brand-panel { position: sticky; top: max(calc(var(--ugolini-header-bottom, 11rem) + 1rem), calc(50dvh - 9rem)); }
+/* Short landscape screens leave little space between the header and scroll button. */
+@media (max-height: 550px) {
+	.ugolini-brand-panel { top: max(55%, calc(var(--ugolini-header-bottom, 0px) + 38px)); }
+	.ugolini-brand-panel > div { display: flex; width: auto; }
+	.ugolini-brand-panel a { width: 48px; }
+	.ugolini-brand-panel a + a::before { top: 26%; left: 0; width: 1px; height: 48%; }
 }
-.ugolini-shop-main { min-width: 0; }
 .ugolini-filter-chips { display: flex; flex-wrap: wrap; gap: .65rem; }
 .ugolini-filter-chips button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--wp--preset--color--border); background: transparent; color: inherit; font: 600 .9rem/1.2 var(--wp--preset--font-family--interface); cursor: pointer; }
 .ugolini-filter-chips .lucide { width: 16px; height: 16px; }
