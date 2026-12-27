@@ -29,12 +29,92 @@ if (shop) {
 	const toggle = shop.querySelector('.ugolini-brand-panel > button');
 	if (toggle) {
 		const panel = toggle.parentElement;
+		const newsletter = document.querySelector('.ugolini-newsletter');
+		const photos = document.querySelectorAll(
+			'.ugolini-page-hero--image, .wp-block-cover:has(> .has-background-dim):has(> .wp-block-cover__image-background), ' +
+			'.ugolini-collection-editorial__media'
+		);
+		const visible = new Set();
+		if (photos.length || newsletter) {
+			const strip = toggle.nextElementSibling;
+			// Clip the light logo layer at the same edge as the photo, even mid-icon.
+			for (const link of brandLinks) {
+				const image = link.querySelector('img');
+				link.style.setProperty('--brand-art', `url(${JSON.stringify(image.src)})`);
+			}
+			const syncBackdrop = () => {
+				// Stay offscreen from the first appearance of the newsletter through the footer.
+				const hide = newsletter && newsletter.getBoundingClientRect().top < innerHeight;
+				if (panel.inert !== !!hide) panel.inert = !!hide;
+				if (hide) return;
+				const box = panel.getBoundingClientRect();
+				const photo = [...visible].map(element => element.getBoundingClientRect()).find(rect =>
+					rect.right >= innerWidth - box.width && rect.top < box.bottom && rect.bottom > box.top
+				);
+				if (!strip.offsetWidth) {
+					const middle = box.top + box.height / 2;
+					toggle.classList.toggle('on-photo', !!photo && photo.top <= middle && photo.bottom >= middle);
+					return;
+				}
+
+				// Full-width photos are taller than the strip, so only one edge can cross it.
+				const top = photo?.top <= box.top ? Math.min(box.height, photo.bottom - box.top) : 0;
+				const bottom = photo?.top > box.top ? box.bottom - photo.top : 0;
+				const partial = photo && top < box.height;
+				const rows = partial ? [...brandLinks].map(link => link.getBoundingClientRect()) : null;
+				strip.style.setProperty('--white-top', top + 'px');
+				strip.style.setProperty('--white-bottom', bottom + 'px');
+				brandLinks.forEach((link, index) => {
+					const row = rows?.[index];
+					link.classList.toggle('on-photo', !!photo && (!row || (row.bottom > photo.top && row.top < photo.bottom)));
+					link.style.setProperty('--cut-top', (row ? Math.max(0, photo.top - row.top) : 0) + 'px');
+					link.style.setProperty('--cut-bottom', (row ? Math.max(0, row.bottom - photo.bottom) : 0) + 'px');
+				});
+			};
+			const observer = new ResizeObserver(entries => {
+				for (const { target, contentRect } of entries) {
+					if (target === panel || target === shop) continue;
+					if (contentRect.height) visible.add(target);
+					else visible.delete(target);
+				}
+				syncBackdrop();
+			});
+			[...photos, panel, shop].forEach(element => observer.observe(element));
+			window.addEventListener('scroll', syncBackdrop, { passive: true });
+			window.addEventListener('resize', syncBackdrop);
+		}
 		const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
 		const closePanel = () => {
-			if (isOpen()) toggle.setAttribute('aria-expanded', 'false');
+			if (!isOpen()) return;
+			toggle.setAttribute('aria-expanded', 'false');
+			panel.style.removeProperty('top');
+			panel.classList.remove('is-horizontal');
 		};
-		toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!isOpen())));
-		panel.addEventListener('keydown', event => {
+		toggle.addEventListener('click', event => {
+			toggle.setAttribute('aria-expanded', 'true');
+			// Use a free band above or below the copy when opening over a photo.
+			if (matchMedia('(max-height: 550px)').matches) panel.classList.add('is-horizontal');
+			const box = panel.getBoundingClientRect();
+			const header = document.querySelector('.ugolini-site-header')?.getBoundingClientRect().bottom || 0;
+			for (const section of visible) {
+				const bounds = section.getBoundingClientRect();
+				if (bounds.top >= box.bottom || bounds.bottom <= box.top) continue;
+				const content = section.querySelectorAll('.ugolini-page-hero-content, .ugolini-collection-editorial__title, .ugolini-collection-editorial__intro');
+				const rects = [...content].map(node => node.getBoundingClientRect());
+				if (!rects.some(rect => rect.right > box.left && rect.bottom > box.top && rect.top < box.bottom)) continue;
+				const top = Math.min(...rects.map(rect => rect.top));
+				const bottom = Math.max(...rects.map(rect => rect.bottom));
+				if (bottom + box.height + 8 > Math.min(innerHeight, bounds.bottom)) panel.classList.add('is-horizontal');
+				const height = panel.offsetHeight;
+				const above = top - height - 6;
+				const below = bottom + 6;
+				const y = above >= header && (above >= bounds.top || below + height > bounds.bottom) ? above : below;
+				panel.style.top = Math.min(innerHeight - height, y) + height / 2 + 'px';
+				break;
+			}
+			if (!event.detail) brandLinks[0]?.focus({ preventScroll: true });
+		});
+		document.addEventListener('keydown', event => {
 			if (event.key === 'Escape' && isOpen()) {
 				closePanel();
 				toggle.focus();
@@ -45,7 +125,13 @@ if (shop) {
 		};
 		document.addEventListener('pointerdown', closeOutside);
 		document.addEventListener('focusin', closeOutside);
-		window.addEventListener('scroll', closePanel, { passive: true });
+		window.addEventListener('scroll', () => {
+			if (!panel.inert || matchMedia('(prefers-reduced-motion: reduce)').matches) closePanel();
+		}, { passive: true });
+		panel.addEventListener('transitionend', event => {
+			if (event.target === panel && panel.inert) closePanel();
+		});
+		window.addEventListener('resize', closePanel);
 		window.addEventListener('pagehide', closePanel);
 	}
 	const categories = [...shop.querySelectorAll('.preview-shop-tabs [data-shop-collection]')];
