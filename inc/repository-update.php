@@ -15,20 +15,3 @@ add_filter('upgrader_package_options', static function ($options) {
     }
     return $options;
 }, 5);
-
-// Migrate only this existing public main-branch registration. Preserve its webhook key and credentials.
-add_action('after_setup_theme', static function () {
-    $key = DFG_SLUG . '_themes_list';
-    $themes = get_option($key, array());
-    if (!is_array($themes)) return;
-    foreach ($themes as $index => $theme) {
-        if (($theme['slug'] ?? '') !== 'ugolini-group'
-            || ($theme['provider'] ?? '') !== 'github'
-            || ($theme['branch'] ?? '') !== 'main'
-            || !empty($theme['is_private_repository'])
-            || rtrim($theme['repo_url'] ?? '', '/') !== 'https://github.com/errpenk/ugolini-group') continue;
-        $themes[$index]['repo_url'] = 'https://github.com/errpenk/storefront-block-theme';
-        update_option($key, $themes);
-        break;
-    }
-});
