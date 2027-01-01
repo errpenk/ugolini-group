@@ -1,43 +1,39 @@
-# Ugolini WordPress theme
+# Storefront Block Theme
 
-This repository contains presentation code, styles, scripts, fonts and structural templates.
-Articles, pages, shared sections, event records, product editorial sections and media
-are stored in the existing WordPress database and Media Library. SureCart supplies
-product records, prices, variants, stock and purchasing.
+A responsive WordPress block theme for a store with a product catalog, editorial pages and a shared checkout. The theme combines block templates with PHP views and small JavaScript modules for filtering, galleries and purchase controls.
 
-The completed import datasets, PHP page patterns, duplicate photos, videos, PDFs,
-product snapshots and historical import scripts have been removed from the current
-branch. Existing Git history and local migration backups retain the earlier source.
-Do not reinstall this theme on an empty database without restoring WordPress content.
+## Where to start
 
-Use Pages → Ugolini Content Blocks for the 558 editable shared/product sections.
-Use Articles, News and Events for their respective content and Media for files.
-Tools → Ugolini WordPress Content verifies preserved records without reimporting anything.
-The three independent products (page IDs 651, 653 and 655) keep their existing content,
-URLs and purchase destinations. Their page output now ends with the shared
-WordPress testimonials (pattern 944) and CaviarEat closing panel (pattern 2947).
-The closing panel reuses each page's WordPress product gallery and the shared carousel;
-single-image products display one static image.
+| Task | Files |
+| --- | --- |
+| Change page structure or shared sections | [Templates](templates/) and [template parts](parts/) |
+| Adjust colors, typography or spacing | [Theme settings](theme.json) and [styles](style.css) |
+| Follow a product from listing to purchase | [WordPress integration](inc/) and [browser interactions](assets/js/) |
+| Check a change | [Tests](tests/) and [selector validation](SURECART-SELECTOR-VALIDATION.md) |
 
-CSS keeps stable resource keys that resolve through WordPress attachment IDs.
-It does not require the removed theme media files. Fonts and UI SVG markup remain
-presentation assets. Media source and license notices are retained in MEDIA-SOURCES.md.
+## Content and commerce
 
-Validation:
-- `php tests/wordpress-content.php`
-- `php -l functions.php`
-- `php -l inc/wordpress-content.php`
-- `node --check assets/js/theme.js`
-- `node tests/product-story.mjs`
-- `node tests/catalogue-filters.mjs`
-- `node scripts/check-catalogue.mjs` (read-only checks against production)
+WordPress holds pages, posts, events, reusable sections and media. The commerce integration supplies products, variants, stock, prices and checkout. Three standalone product pages retain their own galleries and purchase destinations. Each gallery renders one image directly or a carousel for multiple images.
 
-The obsolete source-snapshot regression suite depended on the removed import datasets
-and already failed against the pre-migration live theme; it was retired with those inputs.
+An installation needs the corresponding WordPress database, media library and store connection. Restore those separately when moving the site. The theme uses attachment IDs for media and includes interface graphics and fonts. See [media sources and licenses](MEDIA-SOURCES.md).
 
-## Local tawk synchronization
+## Local checks
 
-The Mac background updater and migration installer are in [automation/tawk-sync](automation/tawk-sync/README.md).
-On a new Mac, install the prerequisites, run `automation/tawk-sync/安装并开启自动同步.command`,
-and sign in to the existing tawk account once. The installer verifies synchronization and enables launchd.
-Cloning this repository alone does not start a background job. Login profiles and captured website data stay local.
+Run these commands from the theme root with PHP and Node.js installed.
+
+```sh
+php -l functions.php
+php -l inc/wordpress-content.php
+php tests/wordpress-content.php
+node --check assets/js/theme.js
+node tests/product-story.mjs
+node tests/catalogue-filters.mjs
+```
+
+The optional `node scripts/check-catalogue.mjs` check reads the live catalog. Run it separately when a production check is needed.
+
+## Operations
+
+The [optional macOS synchronization tool](automation/tawk-sync/README.md) has its own setup and sign-in process. Cloning the theme leaves background jobs disabled. Keep login profiles and captured data local.
+
+The WordPress installer tracks the `main` branch through a push webhook. Preserve the active theme directory and package key during a repository rename. Verify the installer’s existing archive URL before reusing or changing any repository path.
