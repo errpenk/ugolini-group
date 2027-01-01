@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/inc/repository-update.php';
 require_once __DIR__ . '/inc/product-schema.php';
 
 /** SureCart skips the script for an empty schema. Check the final data, including any review filters. */

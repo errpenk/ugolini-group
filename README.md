@@ -36,4 +36,4 @@ The optional `node scripts/check-catalogue.mjs` check reads the live catalog. Ru
 
 The [optional macOS synchronization tool](automation/tawk-sync/README.md) has its own setup and sign-in process. Cloning the theme leaves background jobs disabled. Keep login profiles and captured data local.
 
-The WordPress installer tracks the `main` branch through a push webhook. Preserve the active theme directory and package key during a repository rename. Verify the installer’s existing archive URL before reusing or changing any repository path.
+The WordPress installer tracks the `main` branch through a push webhook. Preserve the active theme directory and package key during a repository rename. The installer reads [this repository](https://github.com/errpenk/storefront-block-theme) directly. [The destination filter](inc/repository-update.php) preserves the active installation directory. Run `php tests/repository.php` to check the mapping.
